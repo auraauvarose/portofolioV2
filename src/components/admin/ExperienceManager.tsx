@@ -6,8 +6,8 @@ import ReorderableRow from "@/components/admin/ReorderableRow";
 import {
   Button,
   Chip,
+  Drawer,
   EmptyState,
-  FormActions,
   IconButton,
   ListSkeleton,
   Notice,
@@ -76,20 +76,11 @@ export default function ExperienceManager() {
     load();
   }, [load]);
 
-  function focusForm() {
-    requestAnimationFrame(() =>
-      document
-        .getElementById("exp-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-  }
-
   function openNew() {
     setEditing(null);
     setForm({ ...EMPTY });
     setMessage(null);
     setShowForm(true);
-    focusForm();
   }
 
   function openEdit(x: Experience) {
@@ -107,7 +98,11 @@ export default function ExperienceManager() {
     });
     setMessage(null);
     setShowForm(true);
-    focusForm();
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
   }
 
   async function save(e: React.FormEvent) {
@@ -202,7 +197,7 @@ export default function ExperienceManager() {
           }
         />
       ) : (
-        <div className="mb-8">
+        <div className="a-list mb-6">
           {items.map((x, i) => (
             <ReorderableRow
               key={x.id}
@@ -215,20 +210,20 @@ export default function ExperienceManager() {
               onMoveUp={() => moveBy(x.id, -1)}
               onMoveDown={() => moveBy(x.id, 1)}
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[8rem]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="truncate text-sm font-medium text-[var(--color-a-text)]">
+                  <p className="truncate text-[0.8125rem] font-medium text-[var(--color-a-text)]">
                     {x.role_en}
                   </p>
                   {x.current && <Chip tone="accent">sekarang</Chip>}
                 </div>
-                <p className="a-data mt-0.5 truncate a-meta text-[var(--color-a-faint)]">
+                <p className="a-data mt-0.5 truncate text-[0.6875rem] text-[var(--color-a-faint)]">
                   {[x.company, x.period, x.location]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-1.5">
+              <div className="ml-auto flex shrink-0 gap-1">
                 <IconButton
                   icon={PencilIcon}
                   label={`Edit ${x.role_en}`}
@@ -247,24 +242,33 @@ export default function ExperienceManager() {
         </div>
       )}
 
-      {showForm && (
-        <form
-          id="exp-form"
-          onSubmit={save}
-          className="admin-fade-up a-panel scroll-mt-24 p-5 sm:p-6"
-        >
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-a-line)] pb-4">
-            <h3 className="text-display text-lg uppercase text-[var(--color-a-text)]">
-              {editing ? "Edit pengalaman" : "Pengalaman baru"}
-            </h3>
-            {editing && (
-              <span className="a-data a-meta text-[var(--color-a-faint)]">
-                {editing.id.slice(0, 8)}
-              </span>
-            )}
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
+      <Drawer
+        open={showForm}
+        onClose={closeForm}
+        title={editing ? "Edit pengalaman" : "Pengalaman baru"}
+        subtitle={
+          editing
+            ? `ID ${editing.id.slice(0, 8)}`
+            : "Entri teratas tampil paling awal di timeline."
+        }
+        footer={
+          <>
+            <Button
+              variant="primary"
+              type="submit"
+              form="exp-form"
+              disabled={saving}
+            >
+              {saving ? "Menyimpan…" : "Simpan pengalaman"}
+            </Button>
+            <Button variant="quiet" onClick={closeForm}>
+              Batal
+            </Button>
+          </>
+        }
+      >
+        <form id="exp-form" onSubmit={save} className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Posisi (EN)"
               required
@@ -296,8 +300,8 @@ export default function ExperienceManager() {
               placeholder="Jan 2024 — Sekarang"
               hint="Teks bebas — ditampilkan apa adanya di timeline."
             />
-            <div className="flex items-end pb-1">
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--color-a-text)]">
+            <div className="flex items-end pb-2">
+              <label className="flex cursor-pointer items-center gap-2.5 text-[0.8125rem] text-[var(--color-a-text)]">
                 <input
                   type="checkbox"
                   checked={form.current}
@@ -310,7 +314,7 @@ export default function ExperienceManager() {
               </label>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Deskripsi (EN)"
                 textarea
@@ -318,7 +322,7 @@ export default function ExperienceManager() {
                 onChange={(v) => setForm({ ...form, description_en: v })}
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Deskripsi (ID)"
                 textarea
@@ -336,23 +340,8 @@ export default function ExperienceManager() {
               />
             </div>
           </div>
-
-          <FormActions>
-            <Button variant="primary" type="submit" disabled={saving}>
-              {saving ? "Menyimpan…" : "Simpan pengalaman"}
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setShowForm(false);
-                setEditing(null);
-              }}
-            >
-              Batal
-            </Button>
-          </FormActions>
         </form>
-      )}
+      </Drawer>
     </div>
   );
 }

@@ -223,21 +223,19 @@ export default function SiteContentManager() {
           hint="Jalankan supabase/tahap3.sql di Supabase SQL Editor untuk membuat tabel site_content."
         />
       ) : (
-        <div className="mb-8 flex flex-col gap-2.5">
+        <div className="a-list">
           {sections.map((s) => {
             const isOpen = openKey === s.key;
             const busy = busyKey === s.key;
             const label = SECTION_LABEL[s.key] ?? s.key;
             return (
-              <article
+              <div
                 key={s.key}
-                className={`overflow-hidden rounded-xl border transition-colors ${
-                  isOpen
-                    ? "border-[var(--color-a-accent)]/50"
-                    : "border-[var(--color-a-line)] hover:border-[var(--color-a-line-2)]"
+                className={`border-b border-[var(--color-a-line)] transition-colors last:border-b-0 ${
+                  isOpen ? "bg-[var(--color-a-accent)]/[0.035]" : ""
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3">
                   <button
                     type="button"
                     onClick={() => open(s)}
@@ -254,7 +252,7 @@ export default function SiteContentManager() {
                         <Chip tone="neutral">default</Chip>
                       )}
                     </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 a-meta text-[var(--color-a-faint)]">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[var(--color-a-faint)]">
                       <code className="a-data">{s.key}</code>
                       <span aria-hidden="true">·</span>
                       <span className="a-data">{summarize(s.data)}</span>
@@ -289,7 +287,7 @@ export default function SiteContentManager() {
                 </div>
 
                 {isOpen && (
-                  <div className="border-t border-[var(--color-a-line)] p-4">
+                  <div className="border-t border-[var(--color-a-line)] bg-[var(--color-a-canvas)]/45 p-4">
                     <Field
                       label="Data (JSON)"
                       textarea
@@ -351,7 +349,7 @@ export default function SiteContentManager() {
                     </FormActions>
                   </div>
                 )}
-              </article>
+              </div>
             );
           })}
         </div>

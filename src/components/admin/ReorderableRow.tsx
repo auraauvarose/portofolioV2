@@ -33,21 +33,21 @@ export default function ReorderableRow({
   return (
     <div
       {...dragProps}
-      className={`group/row flex flex-wrap items-center gap-3 border-b px-2 py-3 transition-colors duration-200 lg:gap-4 lg:py-3.5 ${
+      className={`group/row flex items-start gap-2.5 border-b px-3 py-3 transition-colors duration-200 sm:gap-3.5 sm:px-3.5 ${
         dragging
           ? "border-[var(--color-a-accent)]/50 bg-[var(--color-a-accent)]/[0.06] opacity-60"
           : dropTarget
             ? "border-[var(--color-a-accent)] bg-[var(--color-a-accent)]/[0.07]"
-            : "border-[var(--color-a-line)] hover:bg-[var(--color-a-surface)]"
+            : "border-[var(--color-a-line)] hover:bg-[var(--color-a-surface-2)]/40"
       }`}
     >
-      <div className="flex w-[4.5rem] shrink-0 items-center gap-1">
+      <div className="flex w-[3.75rem] shrink-0 items-center gap-1 pt-0.5">
         <span
           aria-hidden="true"
           title="Geser untuk mengubah urutan"
-          className="flex h-9 w-5 cursor-grab items-center justify-center text-[var(--color-a-faint)] transition-colors group-hover/row:text-[var(--color-a-dim)] active:cursor-grabbing"
+          className="flex h-8 w-4 cursor-grab items-center justify-center text-[var(--color-a-faint)] transition-colors group-hover/row:text-[var(--color-a-dim)] active:cursor-grabbing"
         >
-          <GripIcon className="h-4 w-4" />
+          <GripIcon className="h-3.5 w-3.5" />
         </span>
 
         <div className="flex flex-col">
@@ -57,7 +57,7 @@ export default function ReorderableRow({
             disabled={index === 0 || saving}
             aria-label={`Naikkan ke posisi ${index} dari ${total}`}
             title="Naik"
-            className="flex h-[17px] w-6 items-center justify-center rounded text-[var(--color-a-faint)] transition-colors hover:text-[var(--color-a-accent)] disabled:cursor-not-allowed disabled:opacity-25"
+            className="flex h-4 w-6 items-center justify-center rounded text-[var(--color-a-faint)] transition-colors hover:bg-[var(--color-a-surface-2)] hover:text-[var(--color-a-accent)] disabled:cursor-not-allowed disabled:opacity-25"
           >
             <ChevronUpIcon className="h-3 w-3" />
           </button>
@@ -67,7 +67,7 @@ export default function ReorderableRow({
             disabled={index === total - 1 || saving}
             aria-label={`Turunkan ke posisi ${index + 2} dari ${total}`}
             title="Turun"
-            className="flex h-[17px] w-6 items-center justify-center rounded text-[var(--color-a-faint)] transition-colors hover:text-[var(--color-a-accent)] disabled:cursor-not-allowed disabled:opacity-25"
+            className="flex h-4 w-6 items-center justify-center rounded text-[var(--color-a-faint)] transition-colors hover:bg-[var(--color-a-surface-2)] hover:text-[var(--color-a-accent)] disabled:cursor-not-allowed disabled:opacity-25"
           >
             <ChevronDownIcon className="h-3 w-3" />
           </button>
@@ -75,13 +75,15 @@ export default function ReorderableRow({
 
         <span
           aria-hidden="true"
-          className="a-data w-4 shrink-0 text-right a-meta text-[var(--color-a-faint)]"
+          className="a-data w-3 shrink-0 text-right text-[0.6875rem] text-[var(--color-a-faint)]"
         >
           {index + 1}
         </span>
       </div>
 
-      {children}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        {children}
+      </div>
     </div>
   );
 }

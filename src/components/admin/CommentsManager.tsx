@@ -195,7 +195,7 @@ export default function CommentsManager() {
       )}
 
       {!loading && items.length > 0 && (
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="a-toolbar">
           <SegmentedFilter
             label="Filter moderasi"
             value={filter}
@@ -214,7 +214,7 @@ export default function CommentsManager() {
             ]}
           />
 
-          <div className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-[var(--color-a-line-2)] bg-[var(--color-a-surface)] px-3 sm:w-72">
+          <div className="a-search w-full sm:ml-auto sm:w-72">
             <SearchIcon className="h-4 w-4 shrink-0 text-[var(--color-a-faint)]" />
             <input
               type="search"
@@ -222,7 +222,6 @@ export default function CommentsManager() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama, email, atau isi komentar…"
               aria-label="Cari komentar"
-              className="w-full bg-transparent py-2 text-sm text-[var(--color-a-text)] outline-none placeholder:text-[var(--color-a-faint)]"
             />
           </div>
         </div>
@@ -264,22 +263,22 @@ export default function CommentsManager() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="a-list">
           {visible.map((c) => {
             const busy = busyId === c.id;
             return (
-              <article
+              <div
                 key={c.id}
-                className={`overflow-hidden rounded-xl border transition-colors ${
+                className={`border-b border-[var(--color-a-line)] transition-colors last:border-b-0 ${
                   c.approved
-                    ? "border-[var(--color-a-line)] hover:border-[var(--color-a-line-2)]"
-                    : "border-[var(--color-a-warn)]/40 bg-[var(--color-a-warn)]/[0.04]"
+                    ? "hover:bg-[var(--color-a-surface-2)]/40"
+                    : "bg-[var(--color-a-warn)]/[0.045]"
                 }`}
               >
-                <div className="flex flex-wrap items-start gap-3 p-3.5">
+                <div className="flex flex-wrap items-start gap-3 px-3.5 py-3">
                   <span
                     aria-hidden="true"
-                    className="text-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] a-meta text-[var(--color-a-dim)]"
+                    className="text-display flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] text-[0.6875rem] text-[var(--color-a-dim)]"
                   >
                     {initialsOf(c.name)}
                   </span>
@@ -296,7 +295,7 @@ export default function CommentsManager() {
                         <Chip tone="warn">menunggu</Chip>
                       )}
                     </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 a-meta text-[var(--color-a-faint)]">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-[var(--color-a-faint)]">
                       {c.email ? (
                         <a
                           href={`mailto:${c.email}`}
@@ -310,12 +309,12 @@ export default function CommentsManager() {
                       <span aria-hidden="true">·</span>
                       <span className="a-data">{formatFull(c.created_at)}</span>
                     </p>
-                    <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--color-a-text)]">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-[0.8125rem] leading-relaxed text-[var(--color-a-text)]">
                       {c.message}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setApproved(c, !c.approved)}
@@ -352,7 +351,7 @@ export default function CommentsManager() {
                     />
                   </div>
                 </div>
-              </article>
+              </div>
             );
           })}
         </div>

@@ -6,8 +6,8 @@ import ReorderableRow from "@/components/admin/ReorderableRow";
 import {
   Button,
   Chip,
+  Drawer,
   EmptyState,
-  FormActions,
   IconButton,
   ListSkeleton,
   Notice,
@@ -82,12 +82,9 @@ export default function TestimonialsManager() {
     load();
   }, [load]);
 
-  function focusForm() {
-    requestAnimationFrame(() =>
-      document
-        .getElementById("testimonial-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
   }
 
   function openNew() {
@@ -95,7 +92,6 @@ export default function TestimonialsManager() {
     setForm({ ...EMPTY });
     setMessage(null);
     setShowForm(true);
-    focusForm();
   }
 
   function openEdit(x: Testimonial) {
@@ -112,7 +108,6 @@ export default function TestimonialsManager() {
     });
     setMessage(null);
     setShowForm(true);
-    focusForm();
   }
 
   async function save(e: React.FormEvent) {
@@ -137,8 +132,7 @@ export default function TestimonialsManager() {
       setMessage(`Gagal menyimpan: ${data.error ?? "terjadi kesalahan"}`);
     } else {
       setMessage(editing ? "Testimoni diperbarui." : "Testimoni ditambahkan.");
-      setEditing(null);
-      setShowForm(false);
+      closeForm();
       await load();
     }
     setSaving(false);
@@ -208,7 +202,7 @@ export default function TestimonialsManager() {
           }
         />
       ) : (
-        <div className="mb-8">
+        <div className="a-list">
           {items.map((x, i) => (
             <ReorderableRow
               key={x.id}
@@ -225,12 +219,12 @@ export default function TestimonialsManager() {
                 <img
                   src={x.avatar_url}
                   alt=""
-                  className="h-10 w-10 shrink-0 rounded-full border border-[var(--color-a-line)] object-cover"
+                  className="h-9 w-9 shrink-0 rounded-full border border-[var(--color-a-line)] object-cover"
                 />
               ) : (
                 <span
                   aria-hidden="true"
-                  className="text-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] text-xs text-[var(--color-a-dim)]"
+                  className="text-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] text-xs text-[var(--color-a-dim)]"
                 >
                   {initialsOf(x.author)}
                 </span>
@@ -244,11 +238,11 @@ export default function TestimonialsManager() {
                     </span>
                   )}
                 </p>
-                <p className="mt-0.5 truncate text-xs italic text-[var(--color-a-dim)]">
+                <p className="mt-0.5 line-clamp-1 text-xs italic text-[var(--color-a-dim)]">
                   {x.quote_en}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-1.5">
+              <div className="ml-auto flex shrink-0 gap-1">
                 <IconButton
                   icon={PencilIcon}
                   label={`Edit testimoni dari ${x.author}`}
@@ -267,43 +261,52 @@ export default function TestimonialsManager() {
         </div>
       )}
 
-      {showForm && (
+      <Drawer
+        open={showForm}
+        onClose={closeForm}
+        title={editing ? "Edit testimoni" : "Testimoni baru"}
+        subtitle={
+          editing
+            ? `ID ${editing.id.slice(0, 8)}`
+            : "Kutipan klien atau rekan kerja, lengkap dengan peran."
+        }
+        footer={
+          <>
+            <Button
+              variant="primary"
+              type="submit"
+              form="testimonial-form"
+              disabled={saving}
+            >
+              {saving ? "Menyimpan…" : "Simpan testimoni"}
+            </Button>
+            <Button variant="quiet" onClick={closeForm}>
+              Batal
+            </Button>
+          </>
+        }
+      >
         <form
           id="testimonial-form"
           onSubmit={save}
-          className="admin-fade-up a-panel scroll-mt-24 p-5 sm:p-6"
+          className="flex flex-col gap-4"
         >
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-a-line)] pb-4">
-            <h3 className="text-display text-lg uppercase text-[var(--color-a-text)]">
-              {editing ? "Edit testimoni" : "Testimoni baru"}
-            </h3>
-            {editing && (
-              <span className="a-data a-meta text-[var(--color-a-faint)]">
-                {editing.id.slice(0, 8)}
-              </span>
-            )}
-          </div>
+          <Field
+            label="Kutipan (EN)"
+            required
+            textarea
+            value={form.quote_en}
+            onChange={(v) => setForm({ ...form, quote_en: v })}
+            hint="Tulis apa adanya. Kutipan panjang lebih baik dipotong daripada diparafrase."
+          />
+          <Field
+            label="Kutipan (ID)"
+            textarea
+            value={form.quote_id}
+            onChange={(v) => setForm({ ...form, quote_id: v })}
+          />
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Field
-                label="Kutipan (EN)"
-                required
-                textarea
-                value={form.quote_en}
-                onChange={(v) => setForm({ ...form, quote_en: v })}
-                hint="Tulis apa adanya. Kutipan panjang lebih baik dipotong daripada diparafrase."
-              />
-            </div>
-            <div className="md:col-span-2">
-              <Field
-                label="Kutipan (ID)"
-                textarea
-                value={form.quote_id}
-                onChange={(v) => setForm({ ...form, quote_id: v })}
-              />
-            </div>
-
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Nama"
               required
@@ -327,9 +330,8 @@ export default function TestimonialsManager() {
               value={form.link}
               onChange={(v) => setForm({ ...form, link: v })}
               placeholder="https://linkedin.com/in/…"
-              hint="Profil pemberi kutipan — memperkuat kredibilitas."
             />
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="URL foto"
                 type="url"
@@ -339,7 +341,7 @@ export default function TestimonialsManager() {
                 hint="Kosongkan untuk memakai inisial nama secara otomatis."
               />
             </div>
-            <div className="w-32">
+            <div className="w-28">
               <Field
                 label="Urutan"
                 type="number"
@@ -349,23 +351,8 @@ export default function TestimonialsManager() {
               />
             </div>
           </div>
-
-          <FormActions>
-            <Button variant="primary" type="submit" disabled={saving}>
-              {saving ? "Menyimpan…" : "Simpan testimoni"}
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setShowForm(false);
-                setEditing(null);
-              }}
-            >
-              Batal
-            </Button>
-          </FormActions>
         </form>
-      )}
+      </Drawer>
     </div>
   );
 }

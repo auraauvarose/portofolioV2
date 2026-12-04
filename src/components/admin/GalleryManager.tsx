@@ -8,8 +8,8 @@ import {
   Button,
   CardsSkeleton,
   Chip,
+  Drawer,
   EmptyState,
-  FormActions,
   IconButton,
   Notice,
   PanelHeader,
@@ -98,11 +98,6 @@ export default function GalleryManager() {
     setForm({ ...EMPTY });
     setMessage(null);
     setShowForm(true);
-    requestAnimationFrame(() =>
-      document
-        .getElementById("gallery-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
   }
 
   function openEdit(g: GalleryPhoto) {
@@ -117,11 +112,11 @@ export default function GalleryManager() {
     });
     setMessage(null);
     setShowForm(true);
-    requestAnimationFrame(() =>
-      document
-        .getElementById("gallery-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
   }
 
   async function save(e: React.FormEvent) {
@@ -214,7 +209,7 @@ export default function GalleryManager() {
       {reorderError && <Notice tone="error">{reorderError}</Notice>}
 
       {!loading && categories.length > 1 && (
-        <div className="mb-5">
+        <div className="a-toolbar">
           <SegmentedFilter
             label="Filter kategori"
             value={categoryFilter}
@@ -245,7 +240,7 @@ export default function GalleryManager() {
           }
         />
       ) : (
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {visible.map((g) => {
             const realIndex = items.findIndex((x) => x.id === g.id);
             const dragging = dragId === g.id;
@@ -254,7 +249,7 @@ export default function GalleryManager() {
               <article
                 key={g.id}
                 {...dragHandlers(realIndex)}
-                className={`group/card relative overflow-hidden rounded-xl border transition-colors ${
+                className={`group/card relative overflow-hidden rounded-xl bg-[var(--color-a-surface)] border transition-colors ${
                   dragging
                     ? "border-[var(--color-a-accent)]/60 opacity-60"
                     : dropTarget
@@ -262,7 +257,7 @@ export default function GalleryManager() {
                       : "border-[var(--color-a-line)] hover:border-[var(--color-a-line-2)]"
                 }`}
               >
-                <div className="absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-1 opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100">
+                <div className="absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover/card:opacity-100 sm:group-focus-within/card:opacity-100">
                   <span
                     aria-hidden="true"
                     title="Geser untuk mengubah urutan"
@@ -329,21 +324,21 @@ export default function GalleryManager() {
                   )}
                 </div>
 
-                <div className="flex items-start justify-between gap-2 p-3">
+                <div className="flex items-start justify-between gap-2 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-[var(--color-a-text)]">
+                    <p className="truncate text-[0.8125rem] text-[var(--color-a-text)]">
                       {g.title_en || (
                         <span className="text-[var(--color-a-faint)]">
                           Tanpa judul
                         </span>
                       )}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap gap-1">
                       <Chip tone="neutral">{g.category}</Chip>
                       {!g.alt_text && <Chip tone="warn">tanpa alt</Chip>}
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
+                  <div className="flex shrink-0 gap-1">
                     <IconButton
                       icon={PencilIcon}
                       label={g.title_en ? `Edit ${g.title_en}` : "Edit foto"}
@@ -363,25 +358,34 @@ export default function GalleryManager() {
         </div>
       )}
 
-      {showForm && (
-        <form
-          id="gallery-form"
-          onSubmit={save}
-          className="admin-fade-up a-panel scroll-mt-24 p-5 sm:p-6"
-        >
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-a-line)] pb-4">
-            <h3 className="text-display text-lg uppercase text-[var(--color-a-text)]">
-              {editing ? "Edit foto" : "Foto baru"}
-            </h3>
-            {editing && (
-              <span className="a-data a-meta text-[var(--color-a-faint)]">
-                {editing.id.slice(0, 8)}
-              </span>
-            )}
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2">
+      <Drawer
+        open={showForm}
+        onClose={closeForm}
+        title={editing ? "Edit foto" : "Foto baru"}
+        subtitle={
+          editing
+            ? `ID ${editing.id.slice(0, 8)}`
+            : "Unggah foto, lalu lengkapi judul dan teks alternatifnya."
+        }
+        footer={
+          <>
+            <Button
+              variant="primary"
+              type="submit"
+              form="gallery-form"
+              disabled={saving}
+            >
+              {saving ? "Menyimpan…" : "Simpan foto"}
+            </Button>
+            <Button variant="quiet" onClick={closeForm}>
+              Batal
+            </Button>
+          </>
+        }
+      >
+        <form id="gallery-form" onSubmit={save} className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
               <ImageUpload
                 folder="gallery"
                 value={form.image_url || null}
@@ -401,7 +405,7 @@ export default function GalleryManager() {
               onChange={(v) => setForm({ ...form, title_id: v })}
             />
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Teks alternatif gambar"
                 value={form.alt_text}
@@ -432,23 +436,8 @@ export default function GalleryManager() {
               hint="Angka kecil tampil lebih dulu."
             />
           </div>
-
-          <FormActions>
-            <Button variant="primary" type="submit" disabled={saving}>
-              {saving ? "Menyimpan…" : "Simpan foto"}
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setShowForm(false);
-                setEditing(null);
-              }}
-            >
-              Batal
-            </Button>
-          </FormActions>
         </form>
-      )}
+      </Drawer>
     </div>
   );
 }

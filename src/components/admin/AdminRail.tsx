@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, type ComponentType } from "react";
 import { useAdminCounts } from "@/components/admin/admin-counts";
 import {
   ProjectIcon,
@@ -12,7 +12,6 @@ import {
   ChartIcon,
   BriefcaseIcon,
   QuoteIcon,
-  MenuIcon,
   CloseIcon,
 } from "@/components/admin/icons";
 
@@ -104,11 +103,11 @@ function RailLink({
       aria-current={active ? "page" : undefined}
       className="a-rail-link"
     >
-      <Icon className="h-4 w-4 shrink-0 opacity-80" />
+      <Icon className="h-4 w-4 shrink-0 opacity-75" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge !== undefined && badge > 0 && (
         <span
-          className="a-data shrink-0 rounded-full px-1.5 py-0.5 a-micro font-semibold leading-none"
+          className="a-data shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none"
           style={{
             backgroundColor: "var(--color-a-accent)",
             color: "var(--color-a-on-accent)",
@@ -138,10 +137,10 @@ function RailBody({
   };
 
   return (
-    <nav aria-label="Seksi panel admin" className="flex flex-col gap-6">
+    <nav aria-label="Seksi panel admin" className="flex flex-col">
       {RAIL_GROUPS.map((group) => (
-        <div key={group.label}>
-          <p className="a-key mb-2 px-2">{group.label}</p>
+        <div key={group.label} className="a-nav-group">
+          <span className="a-nav-label">{group.label}</span>
           <div className="flex flex-col gap-0.5">
             {group.items.map((item) => (
               <RailLink
@@ -159,88 +158,86 @@ function RailBody({
   );
 }
 
+function Brand() {
+  return (
+    <span className="a-brand">
+      AU<span className="text-[var(--color-a-accent)]">ROSE</span>
+    </span>
+  );
+}
+
 export default function AdminRail({
   tab,
   onNavigate,
+  open,
+  onClose,
 }: {
   tab: TabKey;
   onNavigate: (key: TabKey) => void;
+  open: boolean;
+  onClose: () => void;
 }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previous;
     };
-  }, [drawerOpen]);
+  }, [open, onClose]);
 
   function navigate(key: TabKey) {
     onNavigate(key);
-    setDrawerOpen(false);
+    onClose();
   }
 
   return (
     <>
-      <aside className="hidden lg:block">
-        <div className="sticky top-28">
+      <aside className="a-sidebar">
+        <div className="a-sidebar-head">
+          <Brand />
+          <span className="ml-auto a-key">Admin</span>
+        </div>
+        <div className="a-sidebar-body">
           <RailBody tab={tab} onNavigate={navigate} />
+        </div>
+        <div className="a-sidebar-foot">
+          <p className="a-micro text-[var(--color-a-faint)]">
+            portofolio v2 · panel internal
+          </p>
         </div>
       </aside>
 
-      <div className="lg:hidden">
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-expanded={drawerOpen}
-          className="a-btn a-btn-ghost w-full justify-between"
-        >
-          <span className="flex items-center gap-2">
-            <MenuIcon className="h-4 w-4" />
-            <span className="normal-case tracking-normal">Seksi</span>
-          </span>
-          <span className="a-data a-meta normal-case tracking-normal">
-            {tabLabel(tab)}
-          </span>
-        </button>
-      </div>
-
-      {drawerOpen && (
-        <div className="fixed inset-0 z-[120] lg:hidden">
-          <div
-            role="presentation"
-            onClick={() => setDrawerOpen(false)}
-            className="absolute inset-0 bg-black/65"
-            style={{ animation: "admin-fade-up 0.2s ease-out forwards" }}
-          />
+      {open && (
+        <div className="lg:hidden">
+          <div className="a-veil" onClick={onClose} role="presentation" />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Pilih seksi"
-            className="absolute inset-y-0 left-0 flex w-[17rem] max-w-[85vw] flex-col border-r border-[var(--color-a-line)] bg-[var(--color-a-canvas)] p-4"
-            style={{ animation: "admin-rail-in 0.28s cubic-bezier(0.16,1,0.3,1) forwards" }}
+            aria-label="Menu panel admin"
+            className="a-mdrawer"
           >
-            <div className="mb-5 flex items-center justify-between">
-              <span className="a-key">Panel admin</span>
+            <div className="a-sidebar-head">
+              <Brand />
               <button
                 ref={closeRef}
                 type="button"
-                onClick={() => setDrawerOpen(false)}
+                onClick={onClose}
                 aria-label="Tutup menu"
-                className="a-icon-btn"
+                className="a-icon-btn ml-auto"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="a-sidebar-body">
               <RailBody tab={tab} onNavigate={navigate} />
             </div>
           </div>

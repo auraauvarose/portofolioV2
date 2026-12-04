@@ -233,7 +233,7 @@ export default function MessagesManager() {
       )}
 
       {!loading && items.length > 0 && (
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="a-toolbar">
           <SegmentedFilter
             label="Filter status pesan"
             value={filter}
@@ -245,7 +245,7 @@ export default function MessagesManager() {
             }))}
           />
 
-          <div className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-[var(--color-a-line-2)] bg-[var(--color-a-surface)] px-3 sm:w-72">
+          <div className="a-search w-full sm:ml-auto sm:w-72">
             <SearchIcon className="h-4 w-4 shrink-0 text-[var(--color-a-faint)]" />
             <input
               type="search"
@@ -253,7 +253,6 @@ export default function MessagesManager() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama, email, atau isi pesan…"
               aria-label="Cari pesan"
-              className="w-full bg-transparent py-2 text-sm text-[var(--color-a-text)] outline-none placeholder:text-[var(--color-a-faint)]"
             />
           </div>
         </div>
@@ -288,23 +287,23 @@ export default function MessagesManager() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="a-list">
           {visible.map((m) => {
             const isOpen = expanded === m.id;
             const busy = busyId === m.id;
             const unread = m.status === "new";
             return (
-              <article
+              <div
                 key={m.id}
-                className={`overflow-hidden rounded-xl border transition-colors ${
+                className={`border-b border-[var(--color-a-line)] transition-colors last:border-b-0 ${
                   isOpen
-                    ? "border-[var(--color-a-accent)]/50"
+                    ? "bg-[var(--color-a-accent)]/[0.04]"
                     : unread
-                      ? "border-[var(--color-a-accent)]/35 bg-[var(--color-a-accent)]/[0.035]"
-                      : "border-[var(--color-a-line)] hover:border-[var(--color-a-line-2)]"
+                      ? "bg-[var(--color-a-accent)]/[0.035]"
+                      : "hover:bg-[var(--color-a-surface-2)]/40"
                 }`}
               >
-                <div className="flex flex-wrap items-start gap-3 p-3.5">
+                <div className="flex flex-wrap items-start gap-3 px-3.5 py-3">
                   <button
                     type="button"
                     onClick={() => toggleExpand(m)}
@@ -313,7 +312,7 @@ export default function MessagesManager() {
                   >
                     <span
                       aria-hidden="true"
-                      className="text-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] a-meta text-[var(--color-a-dim)]"
+                      className="text-display flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface-2)] text-[0.6875rem] text-[var(--color-a-dim)]"
                     >
                       {initialsOf(m.name)}
                     </span>
@@ -338,8 +337,8 @@ export default function MessagesManager() {
                           <Chip tone="neutral">{m.budget}</Chip>
                         )}
                       </div>
-                      <p className="a-data mt-1 truncate a-meta text-[var(--color-a-faint)]">
-                        {m.email} · {formatWhen(m.created_at)}
+                      <p className="a-data mt-1 truncate text-[0.6875rem] text-[var(--color-a-faint)]">
+                        {m.email || "tanpa email"} · {formatWhen(m.created_at)}
                       </p>
                       {!isOpen && (
                         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--color-a-dim)]">
@@ -350,7 +349,7 @@ export default function MessagesManager() {
                     </div>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
                     {m.subject === CERT_SUBJECT && (
                       <>
                         <button
@@ -395,7 +394,7 @@ export default function MessagesManager() {
                 </div>
 
                 {isOpen && (
-                  <div className="border-t border-[var(--color-a-line)] p-4">
+                  <div className="border-t border-[var(--color-a-line)] bg-[var(--color-a-canvas)]/45 px-4 py-3.5">
                     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                       {m.subject ? (
                         <p className="text-sm font-medium text-[var(--color-a-text)]">
@@ -404,7 +403,7 @@ export default function MessagesManager() {
                       ) : (
                         <span />
                       )}
-                      <p className="a-data a-meta text-[var(--color-a-faint)]">
+                      <p className="a-data text-[0.6875rem] text-[var(--color-a-faint)]">
                         {formatFull(m.created_at)}
                       </p>
                     </div>
@@ -436,7 +435,7 @@ export default function MessagesManager() {
                     </div>
                   </div>
                 )}
-              </article>
+              </div>
             );
           })}
         </div>

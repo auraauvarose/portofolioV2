@@ -37,7 +37,7 @@ function shortDate(iso: string): string {
 function Bar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-a-surface-2)]">
+    <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--color-a-surface-2)]">
       <div
         className="h-full rounded-full bg-[var(--color-a-accent)]"
         style={{ width: `${pct}%` }}
@@ -56,13 +56,13 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <div className="a-panel p-4">
+    <div className="a-panel px-4 py-3.5">
       <p className="a-key">{label}</p>
-      <p className="a-stat mt-2 text-3xl font-semibold leading-none text-[var(--color-a-text)]">
-        {value.toLocaleString("id-ID")}
-      </p>
+      <p className="a-stat-value mt-2">{value.toLocaleString("id-ID")}</p>
       {hint && (
-        <p className="mt-1.5 a-meta text-[var(--color-a-faint)]">{hint}</p>
+        <p className="mt-1 text-[0.6875rem] text-[var(--color-a-faint)]">
+          {hint}
+        </p>
       )}
     </div>
   );
@@ -190,7 +190,7 @@ export default function AnalyticsPanel() {
           }
         />
       ) : data && data.migrated ? (
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat label="Total kunjungan" value={data.total} />
             <Stat label="Pengunjung unik" value={data.unique} />
@@ -201,8 +201,8 @@ export default function AnalyticsPanel() {
             />
           </div>
 
-          <section className="a-panel p-4 sm:p-5">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <section className="a-panel p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="a-key">Kunjungan per hari</h3>
               {peakDate && (
                 <p className="a-meta text-[var(--color-a-faint)]">
@@ -219,13 +219,13 @@ export default function AnalyticsPanel() {
               )}
             </div>
 
-            <div className="flex h-36 items-end gap-[3px]" role="img" aria-label={`Grafik kunjungan harian selama ${data.days} hari, puncak ${maxDay} kunjungan`}>
+            <div className="flex h-32 items-end gap-[3px]" role="img" aria-label={`Grafik kunjungan harian selama ${data.days} hari, puncak ${maxDay} kunjungan`}>
               {data.byDay.map((d) => {
                 const isPeak = d.date === peakDate && d.count > 0;
                 return (
                   <div
                     key={d.date}
-                    className="group/bar relative flex-1"
+                    className="group/bar relative flex h-full flex-1 items-end"
                     title={`${shortDate(d.date)}: ${d.count} kunjungan`}
                   >
                     <div
@@ -255,14 +255,14 @@ export default function AnalyticsPanel() {
           </section>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <section className="a-panel p-4 sm:p-5">
-              <h3 className="a-key mb-4">Halaman teratas</h3>
+            <section className="a-panel p-4">
+              <h3 className="a-key mb-3">Halaman teratas</h3>
               {data.topPaths.length === 0 ? (
                 <p className="text-sm text-[var(--color-a-faint)]">
                   Belum ada data halaman.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3.5">
+                <ul className="flex flex-col gap-3">
                   {data.topPaths.map((p) => (
                     <li key={p.label}>
                       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -280,15 +280,15 @@ export default function AnalyticsPanel() {
               )}
             </section>
 
-            <section className="a-panel p-4 sm:p-5">
-              <h3 className="a-key mb-4">Sumber kunjungan</h3>
+            <section className="a-panel p-4">
+              <h3 className="a-key mb-3">Sumber kunjungan</h3>
               {data.topReferrers.length === 0 ? (
                 <p className="flex items-start gap-2 text-sm leading-relaxed text-[var(--color-a-faint)]">
                   <InfoIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   Semua kunjungan datang langsung, tanpa situs perujuk.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3.5">
+                <ul className="flex flex-col gap-3">
                   {data.topReferrers.map((r) => (
                     <li key={r.label}>
                       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -308,14 +308,14 @@ export default function AnalyticsPanel() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <section className="a-panel p-4 sm:p-5">
-              <h3 className="a-key mb-4">Perangkat</h3>
+            <section className="a-panel p-4">
+              <h3 className="a-key mb-3">Perangkat</h3>
               {data.byDevice.length === 0 ? (
                 <p className="text-sm text-[var(--color-a-faint)]">
                   Belum ada data perangkat.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3.5">
+                <ul className="flex flex-col gap-3">
                   {data.byDevice.map((d) => (
                     <li key={d.label}>
                       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -333,14 +333,14 @@ export default function AnalyticsPanel() {
               )}
             </section>
 
-            <section className="a-panel p-4 sm:p-5">
-              <h3 className="a-key mb-4">Browser</h3>
+            <section className="a-panel p-4">
+              <h3 className="a-key mb-3">Browser</h3>
               {data.byBrowser.length === 0 ? (
                 <p className="text-sm text-[var(--color-a-faint)]">
                   Belum ada data browser.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3.5">
+                <ul className="flex flex-col gap-3">
                   {data.byBrowser.map((b) => (
                     <li key={b.label}>
                       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -361,8 +361,8 @@ export default function AnalyticsPanel() {
               )}
             </section>
 
-            <section className="a-panel p-4 sm:p-5">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <section className="a-panel p-4">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="a-key">Merek perangkat</h3>
                 <p className="a-meta text-[var(--color-a-faint)]">
                   Jika tersedia dari browser
@@ -373,7 +373,7 @@ export default function AnalyticsPanel() {
                   Belum ada data merek perangkat.
                 </p>
               ) : (
-                <ul className="flex flex-col gap-3.5">
+                <ul className="flex flex-col gap-3">
                   {data.byPhoneBrand.map((b) => (
                     <li key={b.label}>
                       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -394,8 +394,8 @@ export default function AnalyticsPanel() {
               )}
             </section>
 
-            <section className="a-panel p-4 sm:p-5">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <section className="a-panel p-4">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="a-key">Jam kunjungan (WIB)</h3>
                 {peakHour !== null && (
                   <p className="a-meta text-[var(--color-a-faint)]">
@@ -423,7 +423,7 @@ export default function AnalyticsPanel() {
                       return (
                         <div
                           key={h}
-                          className="group/hour relative flex-1"
+                          className="group/hour relative flex h-full flex-1 items-end"
                           title={`${hourLabel(h)} WIB: ${count} kunjungan`}
                         >
                           <div
@@ -449,7 +449,7 @@ export default function AnalyticsPanel() {
             </section>
 
             <section className="a-panel p-4 sm:p-5 md:col-span-2">
-              <h3 className="a-key mb-4">Lokasi pengunjung</h3>
+              <h3 className="a-key mb-3">Lokasi pengunjung</h3>
               {data.topLocations.length === 0 ? (
                 <p className="text-sm text-[var(--color-a-faint)]">
                   Belum ada data lokasi.
@@ -474,8 +474,8 @@ export default function AnalyticsPanel() {
             </section>
           </div>
 
-          <section className="a-panel p-4 sm:p-5">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <section className="a-panel p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="a-key">Log kunjungan terakhir</h3>
               {recentVisits.length > 0 && (
                 <p className="a-meta text-[var(--color-a-faint)]">
@@ -492,7 +492,7 @@ export default function AnalyticsPanel() {
                 {recentVisits.map((v, i) => (
                   <li
                     key={`${v.time}-${i}`}
-                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5"
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2"
                   >
                     <span className="w-20 shrink-0 text-xs font-medium text-[var(--color-a-text)]">
                       {v.device}

@@ -14,6 +14,7 @@ import TestimonialsManager from "@/components/admin/TestimonialsManager";
 import AnalyticsPanel from "@/components/admin/AnalyticsPanel";
 import AdminRail, {
   isTabKey,
+  tabLabel,
   type TabKey,
 } from "@/components/admin/AdminRail";
 import { AdminCountsProvider } from "@/components/admin/admin-counts";
@@ -22,26 +23,13 @@ import {
   ExternalIcon,
   SignOutIcon,
   LockIcon,
+  MenuIcon,
 } from "@/components/admin/icons";
-
-function SiteLink() {
-  return (
-    <a
-      href="/"
-      target="_blank"
-      rel="noreferrer"
-      aria-label="Buka situs di tab baru"
-      title="Buka situs"
-      className="a-icon-btn"
-    >
-      <ExternalIcon className="h-4 w-4" />
-    </a>
-  );
-}
 
 export default function AdminDashboard() {
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>("messages");
+  const [navOpen, setNavOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const configured = Boolean(
@@ -61,6 +49,7 @@ export default function AdminDashboard() {
 
   const navigate = useCallback((key: TabKey) => {
     setTab(key);
+    setNavOpen(false);
     window.history.replaceState(null, "", `#${key}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -74,17 +63,15 @@ export default function AdminDashboard() {
 
   if (!configured) {
     return (
-      <div className="admin-scale min-h-[100dvh] bg-[var(--color-a-canvas)] px-6 text-[var(--color-a-text)]">
-        <div className="mx-auto flex min-h-[100dvh] max-w-lg items-center justify-center">
-          <div className="a-panel admin-fade-up w-full p-8 text-center">
-            <span className="mx-auto mb-5 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--color-a-line)] text-[var(--color-a-accent)]">
-              <LockIcon className="h-5 w-5" />
+      <div className="admin-scale a-shell min-h-[100dvh] px-5 py-10 text-[var(--color-a-text)]">
+        <div className="mx-auto flex w-full max-w-md items-start justify-center">
+          <div className="a-panel w-full p-7 text-center">
+            <span className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-a-line)] text-[var(--color-a-accent)]">
+              <LockIcon className="h-4 w-4" />
             </span>
-            <p className="a-key mb-2">Konfigurasi</p>
-            <h1 className="text-display mb-3 text-2xl uppercase">
-              Belum siap dipakai
-            </h1>
-            <p className="mb-6 text-sm leading-relaxed text-[var(--color-a-dim)]">
+            <p className="a-key mb-1.5">Konfigurasi</p>
+            <h1 className="a-title mb-2 text-xl">Belum siap dipakai</h1>
+            <p className="mb-5 text-[0.8125rem] leading-relaxed text-[var(--color-a-dim)]">
               Variabel lingkungan Supabase belum ada. Tambahkan{" "}
               <code className="a-data text-[var(--color-a-accent)]">
                 NEXT_PUBLIC_SUPABASE_URL
@@ -96,10 +83,7 @@ export default function AdminDashboard() {
               ke <code className="a-data">.env.local</code>, lalu jalankan ulang
               server.
             </p>
-            <Link
-              href="/"
-              className="a-btn a-btn-ghost"
-            >
+            <Link href="/" className="a-btn a-btn-ghost">
               Kembali ke situs
             </Link>
           </div>
@@ -110,27 +94,41 @@ export default function AdminDashboard() {
 
   return (
     <AdminCountsProvider>
-      <div className="admin-scale min-h-[100dvh] bg-[var(--color-a-canvas)] text-[var(--color-a-text)]">
-        <header className="sticky top-0 z-[110] border-b border-[var(--color-a-line)] bg-[var(--color-a-canvas)]/85 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-[84rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-[5rem] lg:max-w-[96rem] lg:px-10">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link
-                href="/"
-                className="text-display shrink-0 text-sm uppercase tracking-[0.14em] transition-colors hover:text-[var(--color-a-accent)] lg:text-base"
-              >
-                AU<span className="text-[var(--color-a-accent)]">ROSE</span>
-              </Link>
-              <span
-                aria-hidden="true"
-                className="hidden h-4 w-px bg-[var(--color-a-line-2)] sm:block"
-              />
-              <span className="a-key hidden truncate sm:block">
-                Panel admin
-              </span>
+      <div className="admin-scale a-shell text-[var(--color-a-text)]">
+        <AdminRail
+          tab={tab}
+          onNavigate={navigate}
+          open={navOpen}
+          onClose={() => setNavOpen(false)}
+        />
+
+        <div className="a-main">
+          <header className="a-topbar">
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              aria-label="Buka menu seksi"
+              className="a-icon-btn lg:hidden"
+            >
+              <MenuIcon className="h-4 w-4" />
+            </button>
+
+            <div className="a-crumb min-w-0">
+              <span className="hidden shrink-0 sm:inline">Panel admin</span>
+              <span className="a-crumb-sep hidden shrink-0 sm:inline">/</span>
+              <span className="a-crumb-current">{tabLabel(tab)}</span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <SiteLink />
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="a-btn a-btn-ghost"
+              >
+                <ExternalIcon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Lihat situs</span>
+              </a>
               <button
                 type="button"
                 onClick={signOut}
@@ -142,13 +140,9 @@ export default function AdminDashboard() {
                 <SignOutIcon className="h-4 w-4" />
               </button>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <div className="mx-auto grid max-w-[84rem] gap-8 px-4 py-6 sm:px-6 lg:max-w-[96rem] lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-16 lg:px-10 lg:py-14">
-          <AdminRail tab={tab} onNavigate={navigate} />
-
-          <main className="min-w-0">
+          <main className="a-page">
             <div key={tab} className="admin-fade-up">
               {tab === "messages" && <MessagesManager />}
               {tab === "analytics" && <AnalyticsPanel />}

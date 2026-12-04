@@ -1,7 +1,13 @@
 "use client";
 
-import type { ComponentType, ReactNode } from "react";
-import { AlertIcon, CheckIcon, InfoIcon } from "@/components/admin/icons";
+import { createPortal } from "react-dom";
+import { useEffect, type ComponentType, type ReactNode } from "react";
+import {
+  AlertIcon,
+  CheckIcon,
+  CloseIcon,
+  InfoIcon,
+} from "@/components/admin/icons";
 
 type ButtonVariant = "primary" | "ghost" | "quiet" | "danger";
 
@@ -89,27 +95,13 @@ export function PanelHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 border-b border-[var(--color-a-line)] pb-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 className="text-display text-xl uppercase text-[var(--color-a-text)]">
-              {title}
-            </h2>
-            {meta}
-          </div>
-          {description && (
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-a-dim)]">
-              {description}
-            </p>
-          )}
-        </div>
-        {actions && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {actions}
-          </div>
-        )}
+    <header className="a-page-head">
+      <div className="a-page-intro">
+        <h1 className="a-title">{title}</h1>
+        {description && <p className="a-sub">{description}</p>}
+        {meta && <div className="a-page-meta">{meta}</div>}
       </div>
+      {actions && <div className="a-page-actions">{actions}</div>}
     </header>
   );
 }
@@ -144,7 +136,7 @@ export function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className="mb-5 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed"
+      className="mb-4 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[0.8125rem] leading-relaxed"
       style={{
         borderColor: `color-mix(in srgb, ${color} 38%, transparent)`,
         backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)`,
@@ -190,9 +182,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-xl border border-dashed border-[var(--color-a-line-2)] px-6 py-10 text-center">
-      <span className="mb-0.5 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-a-line)] bg-[var(--color-a-surface)] text-[var(--color-a-faint)]">
-        <Icon className="h-4.5 w-4.5" />
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--color-a-line-2)] px-6 py-10 text-center">
+      <span className="mb-1 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-a-line)] bg-[var(--color-a-surface)] text-[var(--color-a-faint)]">
+        <Icon className="h-4 w-4" />
       </span>
       <p className="text-sm font-medium text-[var(--color-a-text)]">{title}</p>
       {hint && (
@@ -207,18 +199,18 @@ export function EmptyState({
 
 export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div aria-hidden="true" className="flex flex-col">
+    <div aria-hidden="true" className="a-list">
       {Array.from({ length: rows }, (_, i) => (
         <div
           key={i}
-          className="flex items-center gap-4 border-b border-[var(--color-a-line)] py-4"
+          className="flex items-center gap-3.5 border-b border-[var(--color-a-line)] px-3.5 py-3.5"
         >
-          <div className="a-skel h-9 w-9 shrink-0 rounded-lg" />
+          <div className="a-skel h-9 w-9 shrink-0 rounded-md" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div className="a-skel h-3" style={{ width: `${52 - i * 5}%` }} />
             <div className="a-skel h-2.5" style={{ width: `${34 - i * 3}%` }} />
           </div>
-          <div className="a-skel h-9 w-9 shrink-0 rounded-lg" />
+          <div className="a-skel h-8 w-16 shrink-0 rounded-md" />
         </div>
       ))}
     </div>
@@ -229,7 +221,7 @@ export function CardsSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div
       aria-hidden="true"
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
     >
       {Array.from({ length: count }, (_, i) => (
         <div
@@ -249,7 +241,7 @@ export function CardsSkeleton({ count = 6 }: { count?: number }) {
 
 export function FormActions({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-7 flex flex-wrap items-center gap-2.5 border-t border-[var(--color-a-line)] pt-5">
+    <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-[var(--color-a-line)] pt-4">
       {children}
     </div>
   );
@@ -283,7 +275,7 @@ export function SegmentedFilter<T extends string>({
           >
             {o.label}
             {o.count !== undefined && (
-              <span className="a-data ml-1.5">{o.count}</span>
+              <span className="a-data ml-1.5 opacity-70">{o.count}</span>
             )}
           </button>
         ))}
@@ -297,7 +289,7 @@ export function SegmentedFilter<T extends string>({
           id={`seg-${label}`}
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
-          className="w-full appearance-none rounded-lg border border-[var(--color-a-line-2)] bg-[var(--color-a-surface)] px-3 py-2.5 pr-9 text-xs font-semibold uppercase tracking-[0.07em] text-[var(--color-a-text)] outline-none transition-colors focus:border-[var(--color-a-accent)]"
+          className="w-full appearance-none rounded-lg border border-[var(--color-a-line-2)] bg-[var(--color-a-surface)] px-3 py-2.5 pr-9 text-xs font-medium text-[var(--color-a-text)] outline-none transition-colors focus:border-[var(--color-a-accent)]"
         >
           {options.map((o) => (
             <option key={o.key} value={o.key}>
@@ -321,4 +313,74 @@ export function SegmentedFilter<T extends string>({
       </div>
     </>
   );
+}
+
+export function Drawer({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const overlay = (
+    <div
+      className="a-drawer-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="a-drawer-panel"
+      >
+        <div className="a-drawer-head">
+          <div className="min-w-0">
+            <h2 className="a-title">{title}</h2>
+            {subtitle && (
+              <p className="mt-1 text-xs leading-relaxed text-[var(--color-a-dim)]">
+                {subtitle}
+              </p>
+            )}
+          </div>
+          <IconButton
+            icon={CloseIcon}
+            label="Tutup panel"
+            onClick={onClose}
+            autoFocus
+          />
+        </div>
+        <div className="a-drawer-body">{children}</div>
+        {footer && <div className="a-drawer-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(overlay, document.body);
 }

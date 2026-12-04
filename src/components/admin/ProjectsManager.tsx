@@ -9,8 +9,8 @@ import ReorderableRow from "@/components/admin/ReorderableRow";
 import {
   Button,
   Chip,
+  Drawer,
   EmptyState,
-  FormActions,
   IconButton,
   ListSkeleton,
   Notice,
@@ -106,11 +106,6 @@ export default function ProjectsManager() {
     setForm({ ...EMPTY });
     setMessage(null);
     setShowForm(true);
-    requestAnimationFrame(() => {
-      document
-        .getElementById("project-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
   }
 
   function openEdit(p: Project) {
@@ -135,11 +130,11 @@ export default function ProjectsManager() {
     });
     setMessage(null);
     setShowForm(true);
-    requestAnimationFrame(() => {
-      document
-        .getElementById("project-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
   }
 
   async function save(e: React.FormEvent) {
@@ -238,18 +233,19 @@ export default function ProjectsManager() {
       {reorderError && <Notice tone="error">{reorderError}</Notice>}
 
       {!loading && items.length > 6 && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--color-a-line-2)] bg-[var(--color-a-surface)] px-3">
-          <SearchIcon className="h-4 w-4 shrink-0 text-[var(--color-a-faint)]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari judul, kategori, atau slug…"
-            aria-label="Cari proyek"
-            className="w-full bg-transparent py-2.5 text-sm text-[var(--color-a-text)] outline-none placeholder:text-[var(--color-a-faint)]"
-          />
+        <div className="a-toolbar">
+          <div className="a-search flex-1 sm:max-w-xs">
+            <SearchIcon className="h-4 w-4 shrink-0 text-[var(--color-a-faint)]" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari judul, kategori, atau slug…"
+              aria-label="Cari proyek"
+            />
+          </div>
           {query && (
-            <span className="a-data shrink-0 a-meta text-[var(--color-a-faint)]">
+            <span className="a-data shrink-0 text-xs text-[var(--color-a-faint)]">
               {visible.length}/{items.length}
             </span>
           )}
@@ -280,7 +276,7 @@ export default function ProjectsManager() {
           }
         />
       ) : (
-        <div className="mb-8">
+        <div className="a-list mb-6">
           {visible.map((p) => {
             const missing = gaps(p);
             const realIndex = items.findIndex((x) => x.id === p.id);
@@ -297,14 +293,14 @@ export default function ProjectsManager() {
                 onMoveDown={() => moveBy(p.id, 1)}
               >
                 <FileThumb url={p.image_url} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[8rem]">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {p.title_en ? (
-                      <p className="truncate text-sm font-medium text-[var(--color-a-text)]">
+                      <p className="truncate text-[0.8125rem] font-medium text-[var(--color-a-text)]">
                         {p.title_en}
                       </p>
                     ) : (
-                      <p className="truncate text-sm font-medium italic text-[var(--color-a-warn)]">
+                      <p className="truncate text-[0.8125rem] font-medium italic text-[var(--color-a-warn)]">
                         Tanpa judul
                       </p>
                     )}
@@ -318,18 +314,18 @@ export default function ProjectsManager() {
                       </span>
                     )}
                   </div>
-                  <p className="a-data mt-0.5 truncate a-meta text-[var(--color-a-faint)]">
+                  <p className="a-data mt-0.5 truncate text-[0.6875rem] text-[var(--color-a-faint)]">
                     {p.category}
                     {p.year ? ` · ${p.year}` : ""}
                     {p.slug ? ` · /work/${p.slug}` : ""}
                   </p>
                   {missing.length > 0 && (
-                    <p className="mt-1.5 a-meta text-[var(--color-a-warn)]">
+                    <p className="mt-1 text-[0.6875rem] leading-relaxed text-[var(--color-a-warn)]">
                       Belum lengkap: {missing.join(", ")}
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 gap-1.5">
+                <div className="ml-auto flex shrink-0 gap-1">
                   <IconButton
                     icon={PencilIcon}
                     label={`Edit ${p.title_en}`}
@@ -348,24 +344,33 @@ export default function ProjectsManager() {
         </div>
       )}
 
-      {showForm && (
-        <form
-          id="project-form"
-          onSubmit={save}
-          className="admin-fade-up a-panel scroll-mt-24 p-5 sm:p-6"
-        >
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-a-line)] pb-4">
-            <h3 className="text-display text-lg uppercase text-[var(--color-a-text)]">
-              {editing ? "Edit proyek" : "Proyek baru"}
-            </h3>
-            {editing && (
-              <span className="a-data a-meta text-[var(--color-a-faint)]">
-                {editing.id.slice(0, 8)}
-              </span>
-            )}
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
+      <Drawer
+        open={showForm}
+        onClose={closeForm}
+        title={editing ? "Edit proyek" : "Proyek baru"}
+        subtitle={
+          editing
+            ? `ID ${editing.id.slice(0, 8)}`
+            : "Isi detail proyek, lalu simpan untuk menampilkannya di situs."
+        }
+        footer={
+          <>
+            <Button
+              variant="primary"
+              type="submit"
+              form="project-form"
+              disabled={saving}
+            >
+              {saving ? "Menyimpan…" : "Simpan proyek"}
+            </Button>
+            <Button variant="quiet" onClick={closeForm}>
+              Batal
+            </Button>
+          </>
+        }
+      >
+        <form id="project-form" onSubmit={save} className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Judul (EN)"
               required
@@ -396,6 +401,13 @@ export default function ProjectsManager() {
               value={form.year}
               onChange={(v) => setForm({ ...form, year: v })}
               placeholder="2025"
+            />
+            <Field
+              label="Urutan"
+              type="number"
+              value={form.sort_order}
+              onChange={(v) => setForm({ ...form, sort_order: v })}
+              hint="Angka kecil tampil lebih dulu."
             />
             <Field
               label="Tautan demo"
@@ -434,7 +446,7 @@ export default function ProjectsManager() {
               }
             />
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Deskripsi (EN)"
                 textarea
@@ -442,7 +454,7 @@ export default function ProjectsManager() {
                 onChange={(v) => setForm({ ...form, description_en: v })}
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Deskripsi (ID)"
                 textarea
@@ -451,11 +463,11 @@ export default function ProjectsManager() {
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Isi studi kasus (EN)"
                 textarea
-                rows={6}
+                rows={5}
                 value={form.content_en}
                 onChange={(v) => setForm({ ...form, content_en: v })}
                 hint={
@@ -470,17 +482,17 @@ export default function ProjectsManager() {
                 }
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Isi studi kasus (ID)"
                 textarea
-                rows={6}
+                rows={5}
                 value={form.content_id}
                 onChange={(v) => setForm({ ...form, content_id: v })}
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <Field
                 label="Teks alternatif gambar"
                 value={form.alt_text}
@@ -490,7 +502,7 @@ export default function ProjectsManager() {
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <ImageUpload
                 folder="projects"
                 value={form.image_url || null}
@@ -499,46 +511,20 @@ export default function ProjectsManager() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 md:col-span-2">
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--color-a-text)]">
-                <input
-                  type="checkbox"
-                  checked={form.featured}
-                  onChange={(e) =>
-                    setForm({ ...form, featured: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[var(--color-a-accent)]"
-                />
-                Tandai sebagai unggulan
-              </label>
-              <div className="w-32">
-                <Field
-                  label="Urutan"
-                  type="number"
-                  value={form.sort_order}
-                  onChange={(v) => setForm({ ...form, sort_order: v })}
-                  hint="Angka kecil tampil lebih dulu."
-                />
-              </div>
-            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 text-[0.8125rem] text-[var(--color-a-text)] sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={form.featured}
+                onChange={(e) =>
+                  setForm({ ...form, featured: e.target.checked })
+                }
+                className="h-4 w-4 accent-[var(--color-a-accent)]"
+              />
+              Tandai sebagai unggulan
+            </label>
           </div>
-
-          <FormActions>
-            <Button variant="primary" type="submit" disabled={saving}>
-              {saving ? "Menyimpan…" : "Simpan proyek"}
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => {
-                setShowForm(false);
-                setEditing(null);
-              }}
-            >
-              Batal
-            </Button>
-          </FormActions>
         </form>
-      )}
+      </Drawer>
     </div>
   );
 }
