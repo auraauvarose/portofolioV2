@@ -20,19 +20,24 @@ export default function Showcase({
   const { t } = useLanguage();
   const [active, setActive] = useState<Tab>("work");
 
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "work", label: t(showcase.workTab) },
+    { id: "gallery", label: t(showcase.galleryTab) },
+  ];
+
   return (
     <section id="work" className="relative px-6 py-16 md:px-10 md:py-32">
       <div className="relative mx-auto max-w-7xl">
-        <Reveal variant="zoom" className="mb-12 md:mb-16">
+        <Reveal variant="zoom">
           <div className="flex items-center gap-4 text-sm uppercase tracking-widest text-gray-400">
             <span className="sh-kicker">{t(showcase.kicker)}</span>
             <span className="sh-line h-px flex-1 bg-white/10" />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
+          <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-16">
             <h2
+              className="select-none font-display font-extrabold uppercase leading-[0.9] tracking-[-0.02em] text-[clamp(2.6rem,6.4vw,5rem)]"
               aria-label={t(showcase.heading)}
-              className="text-bevellier bg-ink text-4xl uppercase text-white sm:text-5xl md:text-7xl"
             >
               {t(showcase.heading)
                 .split(/\s+/)
@@ -50,36 +55,35 @@ export default function Showcase({
                 ))}
             </h2>
 
-            <div className="flex flex-col items-end self-stretch">
-              <span
-                aria-hidden
-                className="hidden w-px flex-1 bg-white/10 md:block"
-              />
-              <div className="glass-segmented liquid-glass inline-flex items-stretch rounded-full p-1">
-                {(["work", "gallery"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => setActive(tab)}
-                    aria-pressed={active === tab}
-                    className={`glass-segment cursor-pointer rounded-full px-6 py-3 text-sm uppercase tracking-widest transition-colors md:px-10 md:py-4 md:text-base ${
-                      active === tab
-                        ? "text-white"
-                        : "text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    {tab === "work" ? t(showcase.workTab) : t(showcase.galleryTab)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <nav
+              aria-label={t({ en: "Choose a view", id: "Pilih tampilan" })}
+              className="wk-index md:justify-self-end"
+            >
+              {tabs.map((tab, i) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActive(tab.id)}
+                  aria-pressed={active === tab.id}
+                  className="wk-index-tab"
+                >
+                  <span className="wk-index-num" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="wk-index-label">{tab.label}</span>
+                </button>
+              ))}
+            </nav>
           </div>
         </Reveal>
 
-        {active === "work" ? (
-          <Projects items={projects} embedded />
-        ) : (
-          <Gallery items={gallery} embedded />
-        )}
+        <div className="mt-10 md:mt-14">
+          {active === "work" ? (
+            <Projects items={projects} embedded />
+          ) : (
+            <Gallery items={gallery} embedded />
+          )}
+        </div>
       </div>
     </section>
   );

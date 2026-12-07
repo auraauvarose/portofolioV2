@@ -1,39 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
-import Tilt3D from "@/components/Tilt3D";
-import MobileCarousel from "@/components/MobileCarousel";
 import { useLanguage } from "@/components/providers";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { certifications } from "@/lib/config";
 import type { Certification } from "@/types";
 
 const CATEGORY_ORDER = ["internship", "professional", "technical"];
-/** Ambang tahan sebelum gelembung peek muncul (iOS context menu ≈ 350–500ms). */
-const PEEK_HOLD_MS = 380;
 
-export default function Certifications({
-  items,
-}: {
-  items: Certification[];
-}) {
+type Translate = ReturnType<typeof useLanguage>["t"];
+
+export default function Certifications({ items }: { items: Certification[] }) {
   const { t } = useLanguage();
   const [active, setActive] = useState<string>("all");
   const [selected, setSelected] = useState<Certification | null>(null);
-  const [mobileDetails, setMobileDetails] = useState<string | null>(null);
-  const [slide, setSlide] = useState(0);
-  const [deskPage, setDeskPage] = useState(0);
+  // Satu pratinjau untuk seluruh daftar. Baris yang disorot (atau difokus
+  // keyboard) menunjuk scan yang tampil di panel kanan; tidak ada tiga gambar
+  // yang saling berebut perhatian.
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState(false);
-  // "Peek" ala iOS: tahan kursor ~380ms → kartu mengambang sebagai gelembung
-  // besar yang ikut kursor (dan bisa digeser di HP), lepas = hilang.
-  const [peek, setPeek] = useState<{ cert: Certification; x: number; y: number } | null>(null);
-  const holdRef = useRef<{ pointerId: number; timer: number; x: number; y: number } | null>(null);
-  const peekRef = useRef(false);
-  const stopPeekRef = useRef<(() => void) | null>(null);
   const modalRef = useFocusTrap<HTMLDivElement>(selected !== null);
 
   // Izin disimpan di cookie perangkat ini. Dicek saat halaman dibuka dan saat
@@ -66,9 +55,7 @@ export default function Certifications({
   }, []);
 
   useEffect(() => {
-    setSlide(0);
-    setDeskPage(0);
-    setMobileDetails(null);
+    setPreviewId(null);
   }, [active]);
 
   useEffect(() => {
@@ -84,330 +71,222 @@ export default function Certifications({
     };
   }, [selected]);
 
-  useEffect(() => () => stopPeekRef.current?.(), []);
-
-  const startPeek = (cert: Certification, e: React.PointerEvent<HTMLElement>) => {
-    if (!cert.image_url) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    // Tombol/tautan di dalam kartu tetap jalan normal.
-    if ((e.target as HTMLElement).closest("a, button")) return;
-    stopPeekRef.current?.();
-
-    const pointerId = e.pointerId;
-    const x0 = e.clientX;
-    const y0 = e.clientY;
-    const timer = window.setTimeout(() => {
-      peekRef.current = true;
-      setPeek({ cert, x: x0, y: y0 });
-    }, PEEK_HOLD_MS);
-    holdRef.current = { pointerId, timer, x: x0, y: y0 };
-
-    const stop = () => {
-      window.clearTimeout(timer);
-      holdRef.current = null;
-      stopPeekRef.current = null;
-      setPeek(null);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-    const onMove = (ev: PointerEvent) => {
-      const h = holdRef.current;
-      if (!h || ev.pointerId !== h.pointerId) return;
-      if (!peekRef.current) {
-        // Geser sebelum ambang tahan = niatnya scroll/swipe, bukan peek.
-        if (Math.hypot(ev.clientX - h.x, ev.clientY - h.y) > 10) stop();
-        return;
-      }
-      setPeek((p) => (p ? { ...p, x: ev.clientX, y: ev.clientY } : p));
-    };
-    const onUp = (ev: PointerEvent) => {
-      if (holdRef.current && ev.pointerId !== holdRef.current.pointerId) return;
-      stop();
-      // Klik yang menyusul setelah peek diabaikan; kalau tidak ada klik,
-      // flag dibersihkan sendiri.
-      window.setTimeout(() => {
-        peekRef.current = false;
-      }, 350);
-    };
-    stopPeekRef.current = stop;
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
-
   const filtered =
     active === "all" ? items : items.filter((c) => c.category === active);
+  const preview =
+    filtered.find((c) => c.id === previewId) ?? filtered[0] ?? null;
+  const previewIndex = preview ? filtered.indexOf(preview) : -1;
 
-  const activateCert = (cert: Certification) => {
-    if (!cert.image_url) return;
-    if (window.matchMedia("(max-width: 767px)").matches) {
-      setMobileDetails((id) => (id === cert.id ? null : cert.id));
-      return;
-    }
-    setSelected(cert);
-  };
-
-  const certCard = (cert: Certification) => (
-    <Tilt3D className="h-full" max={10} scale={1.035} lift={18} glare>
-      <article
-        role={cert.image_url ? "button" : undefined}
-        tabIndex={cert.image_url ? 0 : undefined}
-        aria-haspopup={cert.image_url ? "dialog" : undefined}
-        onPointerDown={(e) => startPeek(cert, e)}
-        onContextMenu={(e) => {
-          // Tahan-lama di HP jangan memunculkan menu konteks/salin gambar.
-          if (cert.image_url) e.preventDefault();
-        }}
-        onClick={() => {
-          if (peekRef.current) {
-            peekRef.current = false;
-            return;
-          }
-          activateCert(cert);
-        }}
-        onKeyDown={(e) => {
-          if (!cert.image_url || e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            activateCert(cert);
-          }
-        }}
-        className={`group liquid-glass relative flex h-full min-h-[16rem] select-none flex-col overflow-hidden rounded-2xl transition-[border-color] duration-300 outline-none [-webkit-touch-callout:none] hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink md:min-h-[17rem] ${cert.image_url ? "cursor-pointer" : ""}`}
-      >
-        <div
-          className={`tilt-layer flex flex-1 flex-col p-5 md:p-7 ${cert.image_url && mobileDetails !== cert.id ? "max-md:invisible" : ""}`}
-          style={{ "--tz": "52px" } as React.CSSProperties}
-        >
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-accent">
-              <span aria-hidden className="h-1 w-1 rounded-full bg-accent" />
-              {t(certifications.categories[cert.category] ?? {
-                en: cert.category,
-                id: cert.category,
-              })}
-            </span>
-            {cert.date && (
-              <span className="shrink-0 font-mono text-xs tracking-wide text-khaki">
-                {cert.date}
-              </span>
-            )}
-          </div>
-          <h3 className="mt-3 text-lg font-semibold leading-snug text-white md:text-2xl">
-            {lang_title(cert, t)}
-          </h3>
-          {cert.description_en && (
-            <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-gray-400">
-              {t({
-                en: cert.description_en,
-                id: cert.description_id ?? cert.description_en,
-              })}
-            </p>
-          )}
-          <div className="mt-auto border-t border-white/10 flex items-center justify-between gap-3 pt-3">
-            <span className="truncate text-xs uppercase tracking-widest text-gray-500">
-              {cert.issuer
-                ? `${t({ en: "By", id: "Oleh" })} ${cert.issuer}`
-                : t({ en: "Credential", id: "Kredensial" })}
-            </span>
-            {cert.image_url && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium uppercase tracking-widest text-accent">
-                {unlocked
-                  ? t({ en: "Open scan", id: "Buka scan" })
-                  : t({ en: "Locked", id: "Terkunci" })}
-                <span aria-hidden>↗</span>
-              </span>
-            )}
-          </div>
-          {cert.image_url && mobileDetails === cert.id && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelected(cert);
-              }}
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 text-xs font-medium uppercase tracking-widest text-black md:hidden"
-            >
-              {t({ en: "View certificate", id: "Lihat sertifikat" })}
-            </button>
-          )}
-        </div>
-
-        {/* Di HP gambar tampil dulu; ketukan kartu menukar ke detail teks. */}
-        {cert.image_url && (
-          <div
-            className={`tilt-layer absolute inset-0 z-10 flex items-center justify-center bg-black/70 opacity-0 transition-opacity duration-300 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 motion-reduce:transition-none max-md:bg-transparent ${mobileDetails === cert.id ? "max-md:pointer-events-none max-md:opacity-0" : "max-md:opacity-100"}`}
-            style={peek?.cert.id === cert.id ? { opacity: 0 } : undefined}
-          >
-            { }
-            <img
-              src={cert.image_url}
-              alt={cert.alt_text || cert.title_en}
-              className={`absolute inset-0 h-full w-full scale-105 object-cover transition-[filter] duration-500 ${unlocked ? "" : "blur-lg"}`}
-              loading="lazy"
-              decoding="async"
-            />
-            {!unlocked && <LockOverlay />}
-            {unlocked && (
-              <span className="liquid-glass-chip relative z-20 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-xs font-medium uppercase tracking-widest text-white max-md:hidden">
-                {t({ en: "View certificate", id: "Lihat sertifikat" })}
-                <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
-              </span>
-            )}
-          </div>
-        )}
-      </article>
-    </Tilt3D>
-  );
+  const filters = [
+    { key: "all", label: t({ en: "All", id: "Semua" }), count: items.length },
+    ...CATEGORY_ORDER.map((key) => ({
+      key,
+      label: t(certifications.categories[key]),
+      count: items.filter((c) => c.category === key).length,
+    })),
+  ];
 
   return (
-    <section className="relative px-6 py-16 md:px-10 md:py-32">
-      <div className="relative mx-auto max-w-[96rem]">
+    <section
+      id="certifications"
+      className="relative px-6 py-20 md:px-10 md:py-32"
+    >
+      <div className="relative mx-auto max-w-7xl">
         <SectionHeading
           kicker={certifications.kicker}
           heading={certifications.heading}
-          align="center"
         />
 
-        <Reveal className="mb-8 max-w-2xl text-gray-400">
-          {t(certifications.description)}
-        </Reveal>
+        <div className="mt-1 flex flex-col gap-7 md:mt-2 md:flex-row md:items-end md:justify-between md:gap-12">
+          <Reveal className="max-w-xl text-sm leading-relaxed text-gray-400 md:text-base">
+            {t(certifications.description)}
+          </Reveal>
 
-        <Reveal className="mb-10">
-          <div className="glass-segmented liquid-glass grid max-w-full grid-cols-2 items-center gap-1 rounded-3xl p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:rounded-full">
-            {[
-              { key: "all", label: t({ en: "All", id: "Semua" }) },
-              ...CATEGORY_ORDER.map((cat) => ({
-                key: cat,
-                label: t(certifications.categories[cat]),
-              })),
-            ].map((item) => {
-              const on = active === item.key;
+          <div
+            role="group"
+            aria-label={t({
+              en: "Filter by category",
+              id: "Saring menurut kategori",
+            })}
+            className="cert-filters grid grid-cols-2 gap-x-6 gap-y-1 md:flex md:flex-wrap md:items-baseline md:gap-x-5"
+          >
+            {filters.map((filter) => {
+              const on = active === filter.key;
               return (
                 <button
-                  key={item.key}
+                  key={filter.key}
                   type="button"
-                  onClick={() => setActive(item.key)}
+                  onClick={() => setActive(filter.key)}
                   aria-pressed={on}
-                  className={`glass-segment relative z-10 cursor-pointer rounded-2xl px-5 py-2 text-sm uppercase tracking-widest transition-colors max-md:min-h-11 sm:rounded-full ${
-                    on
-                      ? "text-white"
-                      : "text-gray-300 hover:text-white"
-                  }`}
+                  aria-label={`${filter.label} (${filter.count})`}
+                  className="cert-filter max-md:min-h-11"
                 >
-                  {item.label}
+                  <span className="cert-filter-label">{filter.label}</span>
+                  <span className="cert-filter-count" aria-hidden="true">
+                    {String(filter.count).padStart(2, "0")}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </Reveal>
+        </div>
 
-        {filtered.length === 0 ? (
-          <Reveal>
-            <p className="rounded-2xl border border-white/10 bg-panel p-10 text-center text-gray-500">
-              {t({
-                en: "No certifications yet — check back soon.",
-                id: "Belum ada sertifikasi — nantikan segera.",
-              })}
-            </p>
-          </Reveal>
-        ) : (
-          <>
-            <div className="hidden md:block">
-                {(() => {
-                  const pages = chunk(filtered, 3);
-                  const idx = Math.min(deskPage, pages.length - 1);
+        <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_23rem]">
+          <div>
+            {filtered.length === 0 ? (
+              <p className="cert-empty">
+                {t({
+                  en: "No certifications yet — check back soon.",
+                  id: "Belum ada sertifikasi — nantikan segera.",
+                })}
+              </p>
+            ) : (
+              <ul className="cert-list">
+                {filtered.map((cert, i) => {
+                  const isPreview = preview?.id === cert.id;
                   return (
-                    <MobileCarousel
-                      total={pages.length}
-                      idx={idx}
-                      onSlide={setDeskPage}
-                      revealClassName="h-auto"
-                      glassNav
-                    >
-                      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        {pages[idx].map((cert, i) => (
-                          <Reveal key={cert.id} delay={i * 80} media className="h-full">
-                            {certCard(cert)}
-                          </Reveal>
-                        ))}
-                      </div>
-                    </MobileCarousel>
-                  );
-                })()}
-            </div>
+                    <li key={cert.id}>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onMouseEnter={() => setPreviewId(cert.id)}
+                        onFocus={() => setPreviewId(cert.id)}
+                        onClick={() => setSelected(cert)}
+                        className={`cert-row${isPreview ? " is-preview" : ""}`}
+                      >
+                        <span className="cert-row-index" aria-hidden="true">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
 
-            <div className="md:hidden">
-                {(() => {
-                  const idx = Math.min(slide, filtered.length - 1);
-                  const current = filtered[idx];
-                  const total = filtered.length;
-                  return (
-                    <MobileCarousel
-                      total={total}
-                      idx={idx}
-                      onSlide={(i) => {
-                        setSlide(i);
-                        setMobileDetails(null);
-                      }}
-                      swipeOnly
-                    >
-                      {certCard(current)}
-                    </MobileCarousel>
+                        <span className="cert-row-body">
+                          <span className="cert-row-title">
+                            {langTitle(cert, t)}
+                          </span>
+                          {cert.issuer && (
+                            <span className="cert-row-issuer">{cert.issuer}</span>
+                          )}
+                        </span>
+
+                        <span className="cert-row-side">
+                          <span className="cert-row-cat">
+                            {categoryLabel(cert, t)}
+                          </span>
+                          {cert.date && (
+                            <span className="cert-row-date">{cert.date}</span>
+                          )}
+                          <span
+                            className={`cert-row-status${unlocked && cert.image_url ? " is-open" : ""}`}
+                          >
+                            {scanStatus(cert, unlocked, t)}
+                            <span className="cert-row-arrow" aria-hidden="true">
+                              ↗
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                    </li>
                   );
-                })()}
-            </div>
-          </>
-        )}
+                })}
+              </ul>
+            )}
+          </div>
+
+          <aside
+            className="hidden lg:block"
+            aria-label={t({
+              en: "Certificate preview",
+              id: "Pratinjau sertifikat",
+            })}
+          >
+            {preview && (
+              <div className="lg:sticky lg:top-28">
+                <ScanPlate
+                  cert={preview}
+                  index={previewIndex + 1}
+                  total={filtered.length}
+                  unlocked={unlocked}
+                  t={t}
+                />
+              </div>
+            )}
+          </aside>
+        </div>
       </div>
 
-      {peek &&
+      {selected &&
         createPortal(
-          <div className="pointer-events-none fixed inset-0 z-[105] select-none">
-            <div
-              className="absolute w-[26rem] max-w-[86vw]"
-              style={{
-                // Mengambang di atas kursor/jari supaya kartunya tetap kelihatan,
-                // dijepit agar tidak keluar layar (setengah lebar + tinggi 108%
-                // ikut dihitung karena transform -50%/-108%).
-                left: clampPeekX(peek.x),
-                top: Math.max(peek.y, 264),
-                transform: "translate(-50%,-108%)",
-              }}
-            >
-              <div className="peek-bubble overflow-hidden rounded-[1.5rem] border border-white/20 bg-[#0d0e13]/95 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-                <div className="relative aspect-[3/2] w-full bg-black/40">
-                  {peek.cert.image_url && (
+          <div
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cert-dialog-title"
+            className="fixed inset-0 z-[110] overflow-y-auto bg-black/95 px-4 py-8 backdrop-blur-sm md:px-8 md:py-12"
+            onClick={() => setSelected(null)}
+          >
+            <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center">
+              <div className="mb-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  aria-label={t({ en: "Close", id: "Tutup" })}
+                  className="cert-dialog-close"
+                >
+                  {t({ en: "Close", id: "Tutup" })}
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </div>
+
+              <div
+                className="grid gap-6 md:grid-cols-[minmax(0,1fr)_19rem] md:items-start md:gap-10"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="cert-dialog-scan">
+                  {selected.image_url ? (
                     <img
-                      src={peek.cert.image_url}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      className={`h-full w-full scale-105 object-cover ${unlocked ? "" : "blur-lg brightness-[0.5]"}`}
+                      src={selected.image_url}
+                      alt={selected.alt_text || langTitle(selected, t)}
+                      decoding="async"
+                      className={`max-h-[72vh] w-auto max-w-full object-contain transition-[filter] duration-500 ${
+                        unlocked ? "" : "blur-lg brightness-[0.42]"
+                      }`}
                     />
+                  ) : (
+                    <span className="cert-dialog-placeholder">
+                      {t({ en: "No scan attached", id: "Tanpa berkas scan" })}
+                    </span>
                   )}
+                  {selected.image_url && !unlocked && <ScanLock />}
+                </div>
+
+                <div>
+                  <p className="cert-dialog-meta">
+                    {categoryLabel(selected, t)}
+                    {selected.date ? ` · ${selected.date}` : ""}
+                  </p>
+                  <h2 id="cert-dialog-title" className="cert-dialog-title">
+                    {langTitle(selected, t)}
+                  </h2>
+                  {selected.issuer && (
+                    <p className="cert-dialog-issuer">{selected.issuer}</p>
+                  )}
+
+                  {(selected.description_en || selected.description_id) && (
+                    <p className="cert-dialog-desc">
+                      {t({
+                        en: selected.description_en ?? "",
+                        id: selected.description_id ?? selected.description_en ?? "",
+                      })}
+                    </p>
+                  )}
+
                   {!unlocked && (
-                    <div
-                      className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0d0e13]/65"
-                      style={{ color: "#f4f4f5" }}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                        className="h-7 w-7 text-accent"
-                      >
-                        <rect x="3" y="11" width="18" height="11" rx="2" />
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                      </svg>
-                      <span className="text-xs uppercase tracking-widest">
-                        {t({ en: "Request permission", id: "Minta izin" })}
-                      </span>
-                    </div>
+                    <Link href="/izin-sertifikat" className="cert-dialog-cta">
+                      {t({
+                        en: "Request permission to view",
+                        id: "Minta izin untuk melihat",
+                      })}
+                      <span aria-hidden="true">↗</span>
+                    </Link>
                   )}
                 </div>
               </div>
@@ -415,77 +294,89 @@ export default function Certifications({
           </div>,
           document.body,
         )}
-
-      {selected &&
-        createPortal(
-          <div
-            ref={modalRef}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black p-6"
-            onClick={() => setSelected(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={lang_title(selected, t) || "Certification"}
-          >
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            aria-label="Close"
-            className="absolute right-4 top-4 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full liquid-glass-chip text-[#ffffff] transition-colors hover:border-accent hover:text-accent sm:right-6 sm:top-6"
-          >
-            ✕
-          </button>
-          <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl liquid-glass liquid-glass--strong"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {selected.image_url && (
-              <div className="relative flex w-full items-center justify-center overflow-hidden bg-black/40">
-                { }
-                <img
-                  src={selected.image_url}
-                  alt={selected.alt_text || selected.title_en || "Certification"}
-                  className={`max-h-[80vh] w-auto max-w-full scale-105 object-contain transition-[filter] duration-500 ${unlocked ? "" : "blur-lg"}`}
-                  decoding="async"
-                />
-                {!unlocked && <LockOverlay large />}
-              </div>
-            )}
-          </div>
-          </div>
-          ,
-          document.body
-        )}
     </section>
   );
 }
 
-/** Jaga gelembung peek tetap di dalam layar setelah translate(-50%). */
-function clampPeekX(x: number) {
-  const half = Math.min(208, window.innerWidth * 0.43);
-  return Math.min(Math.max(x, half), window.innerWidth - half);
-}
+/**
+ * Panel pratinjau scan di kanan daftar. Bukan kartu: bingkai tipis tanpa sudut
+ * membulat, label arsip di luar bingkai, dan keterangan di bawahnya. Di balik
+ * blur, sertifikat menampilkan nama lengkap — izinnya diminta lewat tautan,
+ * bukan tombol mengambang di atas gambar.
+ */
+function ScanPlate({
+  cert,
+  index,
+  total,
+  unlocked,
+  t,
+}: {
+  cert: Certification;
+  index: number;
+  total: number;
+  unlocked: boolean;
+  t: Translate;
+}) {
+  const description = t({
+    en: cert.description_en ?? "",
+    id: cert.description_id ?? cert.description_en ?? "",
+  });
 
-function lang_title(
-  cert: Certification,
-  t: (v: { en: string; id: string }) => string,
-) {
-  return t({ en: cert.title_en, id: cert.title_id });
-}
+  return (
+    <figure className="m-0">
+      <div className="cert-plate-head">
+        <span>
+          {t({ en: "Fig.", id: "Gbr." })} {pad(index)} / {pad(total)}
+        </span>
+        <span
+          className={`cert-plate-status${unlocked || !cert.image_url ? " is-open" : ""}`}
+        >
+          {scanStatus(cert, unlocked, t)}
+        </span>
+      </div>
 
-function chunk<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
+      <div className="cert-plate-frame">
+        {cert.image_url ? (
+          <img
+            key={cert.id}
+            src={cert.image_url}
+            alt={cert.alt_text || langTitle(cert, t)}
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className={`cert-plate-img${unlocked ? "" : " is-locked"}`}
+          />
+        ) : (
+          <div className="cert-plate-placeholder">
+            <span>{categoryLabel(cert, t)}</span>
+            <span>{t({ en: "No scan", id: "Tanpa scan" })}</span>
+          </div>
+        )}
+
+        {cert.image_url && !unlocked && <ScanLock withLink />}
+      </div>
+
+      <figcaption>
+        <p className="cert-plate-title">{langTitle(cert, t)}</p>
+        <div className="cert-plate-meta">
+          <span>{categoryLabel(cert, t)}</span>
+          {cert.date && <span>{cert.date}</span>}
+        </div>
+        {cert.issuer && <p className="cert-plate-issuer">{cert.issuer}</p>}
+        {description && <p className="cert-plate-desc">{description}</p>}
+      </figcaption>
+    </figure>
+  );
 }
 
 /**
  * Gembok di atas foto sertifikat. Fotonya tetap di-blur karena sertifikat
  * memuat nama lengkap; pengunjung harus minta izin dulu lewat /izin-sertifikat.
  */
-function LockOverlay({ large = false }: { large?: boolean }) {
+function ScanLock({ withLink = false }: { withLink?: boolean }) {
   const { t } = useLanguage();
   return (
-    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-ink/60 px-4 text-center backdrop-blur-[2px]">
+    <div className="cert-scan-lock">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -494,26 +385,47 @@ function LockOverlay({ large = false }: { large?: boolean }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
-        className={large ? "h-10 w-10 text-accent" : "h-7 w-7 text-accent"}
+        className="cert-scan-lock-icon"
       >
         <rect x="3" y="11" width="18" height="11" rx="2" />
         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
       </svg>
-      <p className={large ? "text-sm text-gray-200" : "text-xs text-gray-200 md:text-sm"}>
-        {t({
-          en: "Request permission to view",
-          id: "Meminta izin untuk melihat",
-        })}
+      <p className="cert-scan-lock-title">
+        {t({ en: "Scan locked", id: "Scan terkunci" })}
       </p>
-      <Link
-        href="/izin-sertifikat"
-        onClick={(e) => e.stopPropagation()}
-        className={`inline-flex items-center justify-center rounded-full bg-accent font-medium uppercase tracking-widest text-black transition-colors hover:bg-accent-soft ${
-          large ? "min-h-11 px-6 text-sm" : "min-h-9 px-4 text-xs"
-        }`}
-      >
-        {t({ en: "Permission", id: "Izin" })}
-      </Link>
+      <p className="cert-scan-lock-note">
+        {t({ en: "Permission required", id: "Perlu izin" })}
+      </p>
+      {withLink && (
+        <Link href="/izin-sertifikat" className="cert-scan-lock-link">
+          {t({ en: "Request permission", id: "Minta izin" })}
+          <span aria-hidden="true">↗</span>
+        </Link>
+      )}
     </div>
   );
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function scanStatus(cert: Certification, unlocked: boolean, t: Translate) {
+  if (!cert.image_url) return t({ en: "No scan", id: "Tanpa scan" });
+  return unlocked
+    ? t({ en: "Open", id: "Terbuka" })
+    : t({ en: "Locked", id: "Terkunci" });
+}
+
+function categoryLabel(cert: Certification, t: Translate) {
+  return t(
+    certifications.categories[cert.category] ?? {
+      en: cert.category,
+      id: cert.category,
+    },
+  );
+}
+
+function langTitle(cert: Certification, t: Translate) {
+  return t({ en: cert.title_en, id: cert.title_id });
 }

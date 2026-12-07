@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
-import MobileCarousel from "@/components/MobileCarousel";
-import Tilt3D from "@/components/Tilt3D";
 import { useLanguage } from "@/components/providers";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { gallery } from "@/lib/config";
@@ -20,8 +18,6 @@ export default function Gallery({
 }) {
   const { t, lang } = useLanguage();
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const [slide, setSlide] = useState(0);
-  const [deskPage, setDeskPage] = useState(0);
   const [isLandscape, setIsLandscape] = useState(false);
   const [active, setActive] = useState<string>("all");
 
@@ -43,6 +39,10 @@ export default function Gallery({
   useEffect(() => {
     if (active !== "all" && !categories.includes(active)) setActive("all");
   }, [active, categories]);
+
+  useEffect(() => {
+    setLightbox(null);
+  }, [active]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,15 +70,6 @@ export default function Gallery({
       document.body.style.overflow = "";
     };
   }, [lightbox]);
-
-  useEffect(() => {
-    setSlide(0);
-    setDeskPage(0);
-    setLightbox(null);
-  }, [active]);
-
-  const lightboxOpen = lightbox !== null && Boolean(filtered[lightbox]);
-  const lightboxRef = useFocusTrap<HTMLDivElement>(lightboxOpen);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -121,275 +112,214 @@ export default function Gallery({
     screen.orientation?.unlock?.();
   }
 
-  const photoCard = (photo: GalleryPhoto, i: number) => {
-    const title =
-      lang === "en"
-        ? photo.title_en ?? ""
-        : photo.title_id ?? photo.title_en ?? "";
+  const lightboxOpen = lightbox !== null && Boolean(filtered[lightbox]);
+  const lightboxRef = useFocusTrap<HTMLDivElement>(lightboxOpen);
+
+  const titleOf = (photo: GalleryPhoto) =>
+    (lang === "en"
+      ? photo.title_en ?? photo.title_id
+      : photo.title_id ?? photo.title_en) ?? "";
+
+  const shot = (photo: GalleryPhoto, i: number) => {
+    const title = titleOf(photo).trim();
     return (
-      <Tilt3D className="h-full" max={10} scale={1.035} lift={18} glare>
+      <Reveal key={photo.id} delay={Math.min(i, 4) * 60} media>
         <button
+          type="button"
           onClick={() => setLightbox(i)}
-          className="group relative block aspect-[4/3] w-full cursor-pointer rounded-2xl liquid-glass p-1.5 transition-[border-color] duration-300 hover:border-accent/50 focus-visible:border-accent focus-visible:outline-none"
+          className="wk-shot max-md:min-h-11"
           aria-label={title || `Photo ${i + 1}`}
         >
-          <div
-            className="tilt-layer relative h-full w-full overflow-hidden rounded-xl"
-            style={{ "--tz": "40px" } as React.CSSProperties}
-          >
-            { }
+          <span className="wk-shot-frame">
             <img
               src={photo.image_url}
               alt={photo.alt_text || title || `Photo ${i + 1}`}
-              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+              className="wk-shot-img"
               loading="lazy"
               decoding="async"
             />
-            <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/80 via-transparent to-transparent">
-              {title && (
-                <p
-                  className="tilt-layer p-5 text-left text-sm font-medium text-[#ffffff]"
-                  style={{ "--tz": "60px" } as React.CSSProperties}
-                >
-                  {title}
-                </p>
-              )}
-            </div>
-          </div>
+          </span>
+          <span className="wk-shot-cap">
+            <span className="wk-shot-num">Fig. {String(i + 1).padStart(2, "0")}</span>
+            {title && <span className="wk-shot-title">{title}</span>}
+          </span>
         </button>
-      </Tilt3D>
+      </Reveal>
     );
   };
 
   const body = (
     <>
-      <Reveal className="mb-10 max-w-2xl text-gray-400">
+      <Reveal className="mb-8 max-w-xl text-sm leading-relaxed text-gray-400 md:mb-10 md:text-base">
         {t(gallery.description)}
       </Reveal>
 
-        {categories.length > 1 && (
-          <Reveal className="mb-8">
-            <div className="glass-segmented liquid-glass inline-flex max-w-full flex-wrap items-center rounded-full p-1">
-              {["all", ...categories].map((cat) => {
-                const isActive = active === cat;
-                const label =
-                  cat === "all"
-                    ? t(gallery.allLabel)
-                    : t(gallery.categoryLabels[cat]) || cat;
-                return (
-                  <button
-                    key={cat}
-                    onClick={() => setActive(cat)}
-                    aria-pressed={isActive}
-                    className={`glass-segment cursor-pointer rounded-full px-4 py-2 text-xs uppercase tracking-widest transition-colors duration-300 max-md:min-h-11 ${
-                      isActive
-                        ? "text-white"
-                        : "text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </Reveal>
-        )}
+      {categories.length > 1 && (
+        <Reveal className="mb-8 md:mb-10">
+          <div
+            role="group"
+            aria-label={t({ en: "Filter by category", id: "Saring menurut kategori" })}
+            className="wk-filters"
+          >
+            {["all", ...categories].map((cat) => {
+              const on = active === cat;
+              const count =
+                cat === "all"
+                  ? items.length
+                  : items.filter((p) => p.category === cat).length;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActive(cat)}
+                  aria-pressed={on}
+                  className="wk-filter max-md:min-h-11"
+                >
+                  <span className="wk-filter-label">
+                    {cat === "all"
+                      ? t(gallery.allLabel)
+                      : t(gallery.categoryLabels[cat]) || cat.replace(/[-_]/g, " ")}
+                  </span>
+                  <span className="wk-filter-count" aria-hidden="true">
+                    {String(count).padStart(2, "0")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Reveal>
+      )}
 
-        {filtered.length === 0 ? (
-          <Reveal>
-            <p className="liquid-glass rounded-2xl p-10 text-center text-gray-500">
-              {active === "all"
-                ? t({
-                    en: "No photos yet — check back soon.",
-                    id: "Belum ada foto — nantikan segera.",
-                  })
-                : t(gallery.emptyFiltered)}
-            </p>
-          </Reveal>
-        ) : (
-          <>
-            <div className="hidden md:block">
-                {(() => {
-                  const pages = chunk(filtered, 3);
-                  const idx = Math.min(deskPage, pages.length - 1);
-                  const start = idx * 3;
-                  return (
-                    <MobileCarousel
-                      total={pages.length}
-                      idx={idx}
-                      onSlide={setDeskPage}
-                      revealClassName="h-auto"
-                    >
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {pages[idx].map((photo, i) => (
-                          <Reveal key={photo.id} delay={i * 60} media className="break-inside-avoid">
-                            {photoCard(photo, start + i)}
-                          </Reveal>
-                        ))}
-                      </div>
-                    </MobileCarousel>
-                  );
-                })()}
-            </div>
-
-            <div className="md:hidden">
-                {(() => {
-                  const idx = Math.min(slide, filtered.length - 1);
-                  const total = filtered.length;
-                  return (
-                    <MobileCarousel
-                      total={total}
-                      idx={idx}
-                      onSlide={setSlide}
-                      revealClassName="aspect-[4/3] w-full"
-                    >
-                      {photoCard(filtered[idx], idx)}
-                    </MobileCarousel>
-                  );
-                })()}
-            </div>
-          </>
-        )}
+      {filtered.length === 0 ? (
+        <Reveal>
+          <p className="wk-empty">
+            {active === "all"
+              ? t({ en: "No photos yet — check back soon.", id: "Belum ada foto — nantikan segera." })
+              : t(gallery.emptyFiltered)}
+          </p>
+        </Reveal>
+      ) : (
+        <div className={`wk-sheet${filtered.length > 2 ? " wk-sheet--3" : ""}`}>
+          {filtered.map(shot)}
+        </div>
+      )}
     </>
   );
 
-  const modal =
-    lightbox !== null &&
-    filtered[lightbox] &&
-    createPortal(
-          <div
-            ref={lightboxRef}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black p-6"
-            onClick={closeLightbox}
-            role="dialog"
-            aria-modal="true"
-            aria-label={filtered[lightbox].title_en || filtered[lightbox].title_id || "Photo"}
-          >
+  const modal = lightbox !== null && filtered[lightbox] && createPortal(
+    <div
+      ref={lightboxRef}
+      className="fixed inset-0 z-[110] flex flex-col bg-[var(--color-ink)] text-[var(--color-fg)]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={titleOf(filtered[lightbox]) || "Photo"}
+    >
+      <header className="flex items-center justify-between gap-4 border-b border-[var(--color-a-line)] px-4 py-3 md:px-6">
+        <span className="wk-mono" aria-hidden="true">
+          {String(lightbox + 1).padStart(2, "0")} /{" "}
+          {String(filtered.length).padStart(2, "0")}
+        </span>
+        <span className="wk-mono hidden sm:block">
+          {t({ en: "← → browse · Esc close", id: "← → pindah · Esc tutup" })}
+        </span>
+        <div className="flex items-center gap-2">
+          {isLandscape && (
             <button
-              className="absolute right-4 top-4 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full liquid-glass-chip text-[#ffffff] transition-colors hover:border-accent hover:text-accent sm:right-6 sm:top-6"
-              onClick={closeLightbox}
-              aria-label="Close"
+              type="button"
+              className="wk-ctrl wk-ctrl--mobile"
+              onClick={rotateToPortrait}
+              aria-label="Portrait mode"
             >
-              ✕
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="2" />
+              </svg>
             </button>
+          )}
+          <button
+            type="button"
+            className="wk-ctrl"
+            onClick={closeLightbox}
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+      </header>
 
-            {isLandscape && (
-              <button
-                className="absolute right-4 top-16 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full liquid-glass-chip text-[#ffffff] transition-colors hover:border-accent hover:text-accent md:hidden"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  rotateToPortrait();
-                }}
-                aria-label="Portrait mode"
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="5" y="2" width="14" height="20" rx="2" />
-                  <line x1="12" y1="18" x2="12" y2="18" />
-                </svg>
-              </button>
-            )}
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center p-4 md:p-8"
+        onClick={closeLightbox}
+      >
+        {filtered.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="wk-ctrl absolute left-3 top-1/2 z-10 -translate-y-1/2 md:left-6"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightbox((cur) =>
+                  cur === null ? cur : (cur - 1 + filtered.length) % filtered.length,
+                );
+              }}
+              aria-label="Foto sebelumnya"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="wk-ctrl absolute right-3 top-1/2 z-10 -translate-y-1/2 md:right-6"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightbox((cur) => (cur === null ? cur : (cur + 1) % filtered.length));
+              }}
+              aria-label="Foto berikutnya"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          </>
+        )}
 
-            {filtered.length > 1 && (
-              <>
-                <button
-                  className="absolute left-3 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full liquid-glass-chip text-[#ffffff] transition-colors hover:border-accent hover:text-accent sm:left-6"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLightbox((cur) =>
-                      cur === null
-                        ? cur
-                        : (cur - 1 + filtered.length) % filtered.length,
-                    );
-                  }}
-                  aria-label="Foto sebelumnya"
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m15 18-6-6 6-6" />
-                  </svg>
-                </button>
-                <button
-                  className="absolute right-3 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full liquid-glass-chip text-[#ffffff] transition-colors hover:border-accent hover:text-accent sm:right-6"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setLightbox((cur) =>
-                      cur === null ? cur : (cur + 1) % filtered.length,
-                    );
-                  }}
-                  aria-label="Foto berikutnya"
-                >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m9 18 6-6-6-6" />
-                  </svg>
-                </button>
-              </>
-            )}
+        <img
+          src={filtered[lightbox].image_url}
+          alt={
+            filtered[lightbox].alt_text ||
+            titleOf(filtered[lightbox]) ||
+            "Photo"
+          }
+          className="max-h-full max-w-full object-contain"
+          decoding="async"
+          onClick={(e) => e.stopPropagation()}
+          onLoad={(e) => {
+            const el = e.currentTarget;
+            if (el.naturalWidth && el.naturalWidth < 300) el.dataset.small = "true";
+          }}
+        />
+      </div>
 
-            <div className="flex flex-col items-center gap-4">
-              { }
-              <div className="liquid-glass liquid-glass--strong rounded-2xl p-2">
-                <img
-                  src={filtered[lightbox].image_url}
-                  alt={
-                    filtered[lightbox].alt_text ||
-                    filtered[lightbox].title_en ||
-                    "Photo"
-                  }
-                  className="max-h-[80vh] max-w-full rounded-xl object-contain"
-                  decoding="async"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div
-                className="flex items-center gap-3 text-xs text-[#ffffff]/70"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="liquid-glass-chip rounded-full px-3 py-1">
-                  {lightbox + 1} / {filtered.length}
-                </span>
-                {filtered.length > 1 && (
-                  <span className="hidden sm:inline">
-                    ← → untuk berpindah · Esc untuk menutup
-                  </span>
-                )}
-              </div>
-
-              <button
-                className="liquid-glass-chip flex items-center gap-2 rounded-full px-5 py-2 text-sm text-[#ffffff] transition-colors hover:border-accent hover:text-accent max-md:min-h-11 md:hidden"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  rotateToLandscape();
-                }}
-                aria-label="Rotate to landscape"
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                  <path d="M21 3v5h-5" />
-                </svg>
-                Landscape
-              </button>
-            </div>
-          </div>,
-          document.body
-        );
+      <footer className="flex items-center justify-between gap-4 border-t border-[var(--color-a-line)] px-4 py-3 md:px-6">
+        <p className="wk-mono min-w-0 truncate">
+          {titleOf(filtered[lightbox]) ||
+            `Photo ${String(lightbox + 1).padStart(2, "0")}`}
+        </p>
+        <button
+          type="button"
+          className="wk-ctrl wk-ctrl--mobile"
+          onClick={rotateToLandscape}
+          aria-label="Rotate to landscape"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+      </footer>
+    </div>,
+    document.body,
+  );
 
   if (embedded) {
     return (
@@ -409,10 +339,4 @@ export default function Gallery({
       {modal}
     </section>
   );
-}
-
-function chunk<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
 }

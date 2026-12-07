@@ -31,69 +31,103 @@ describe("Tech Stack — baris sisa halaman dipusatkan", () => {
   });
 });
 
-describe("Sertifikasi — kartu teks + pratinjau gambar saat hover", () => {
-  test("kartu tidak lagi menaruh gambar sertifikat di dalam aliran teks", () => {
-    assert.ok(
-      !CERT.includes("aspect-[4/3]"),
-      "kotak gambar aspect-[4/3] lama masih ada di kartu",
-    );
+describe("Sertifikasi — arsip baris + satu panel pratinjau", () => {
+  test("bukan lagi deretan kartu kaca", () => {
+    assert.ok(!CERT.includes("Tilt3D"), "Tilt3D kartu masih dipakai");
+    assert.ok(!CERT.includes("MobileCarousel"), "carousel kartu masih dipakai");
+    assert.ok(!CERT.includes("liquid-glass"), "gaya kartu kaca masih dipakai");
+    assert.ok(!CERT.includes("rounded-full"), "kapsul/tombol bulat masih dipakai");
+    assert.ok(!CERT.includes("aspect-[4/3]"), "kotak gambar kartu lama masih ada");
   });
 
-  test("gambar muncul sebagai overlay hover/focus di desktop", () => {
+  test("daftar memakai baris bernomor dan garis rambut", () => {
+    for (const klass of [
+      "cert-list",
+      "cert-row",
+      "cert-row-index",
+      "cert-row-title",
+      "cert-row-issuer",
+      "cert-row-status",
+    ]) {
+      assert.ok(CERT.includes(klass), `kelas ${klass} belum ada`);
+    }
+    assert.match(CERT, /String\(i \+ 1\)\.padStart\(2, "0"\)/, "nomor baris belum ada");
+  });
+
+  test("baris menampilkan judul, penerbit, kategori, tanggal, dan status", () => {
+    assert.ok(CERT.includes("cert-row-title"), "judul baris");
+    assert.ok(CERT.includes("cert-row-issuer"), "penerbit baris");
+    assert.ok(CERT.includes("cert-row-cat"), "kategori baris");
+    assert.ok(CERT.includes("cert-row-date"), "tanggal baris");
+    assert.ok(CERT.includes("scanStatus("), "status terkunci/terbuka");
+  });
+
+  test("filter berupa teks + jumlah, bukan pil bersegmen", () => {
+    assert.ok(CERT.includes("cert-filters"), "wadah filter");
+    assert.ok(CERT.includes("aria-pressed={on}"), "filter butuh aria-pressed");
+    assert.ok(CERT.includes("cert-filter-count"), "jumlah per kategori belum ada");
+    assert.match(CERT, /padStart\(2, "0"\)/, "jumlah dua digit");
+    assert.ok(CERT.includes("max-md:min-h-11"), "target sentuh 44px di HP");
+  });
+
+  test("satu panel pratinjau mengikuti baris yang disorot", () => {
     assert.match(
       CERT,
-      /md:group-hover:opacity-100 md:group-focus-visible:opacity-100/,
-      "overlay gambar desktop belum terikat ke hover/focus",
+      /onMouseEnter=\{\(\) => setPreviewId\(cert\.id\)\}/,
+      "hover belum menunjuk pratinjau",
     );
-    assert.ok(
-      CERT.includes("absolute inset-0 z-10"),
-      "overlay gambar belum menutupi seluruh kartu",
-    );
-  });
-
-  test("kartu menampilkan teks kategori, tanggal, judul, deskripsi, dan footer issuer", () => {
-    assert.ok(CERT.includes("uppercase tracking-widest text-accent"), "kategori");
-    assert.ok(CERT.includes("line-clamp-4"), "deskripsi kartu perlu dibatasi");
-    assert.ok(
-      CERT.includes("mt-auto border-t border-white/10"),
-      "footer issuer belum dipisah garis dan didorong ke bawah",
-    );
-  });
-
-  test("overlay gambar memakai tombol VIEW CERTIFICATE", () => {
     assert.match(
       CERT,
-      /View certificate/,
-      "label tombol pratinjau belum ada",
+      /onFocus=\{\(\) => setPreviewId\(cert\.id\)\}/,
+      "fokus keyboard belum menunjuk pratinjau",
     );
-    assert.ok(
-      /liquid-glass-chip[^"\n]*rounded-full|rounded-full[^"\n]*liquid-glass-chip/.test(
-        CERT,
-      ),
-      "tombol pratinjau belum bergaya kapsul kaca (liquid-glass-chip + rounded-full)",
-    );
+    assert.ok(CERT.includes("hidden lg:block"), "panel pratinjau harus desktop-only");
+    assert.ok(CERT.includes("lg:sticky lg:top-28"), "panel pratinjau belum menempel");
+    assert.ok(CERT.includes("<ScanPlate"), "komponen panel pratinjau belum dipakai");
   });
 
-  test("modal hanya gambar, tanpa blok teks", () => {
+  test("scan terkunci tetap blur dan menautkan izin", () => {
+    assert.ok(CERT.includes("cert-scan-lock"), "gembok scan belum ada");
+    assert.ok(CERT.includes("/izin-sertifikat"), "tautan izin hilang");
+    assert.ok(
+      CERT.includes('{ en: "Locked", id: "Terkunci" }'),
+      "label terkunci hilang",
+    );
+    assert.ok(CERT.includes("blur-lg brightness-[0.42]"), "blur modal hilang");
+  });
+
+  test("modal detail: scan + metadata, bisa ditutup", () => {
     const modal = CERT.slice(CERT.indexOf("createPortal"));
-    assert.ok(
-      modal.includes("max-h-[80vh]"),
-      "gambar modal belum diperbesar ke 80vh",
-    );
-    assert.ok(
-      !modal.includes("text-xl font-semibold"),
-      "blok teks judul masih ada di dalam modal",
+    assert.ok(modal.includes("max-h-[72vh]"), "scan modal belum dibatasi 72vh");
+    assert.ok(modal.includes("cert-dialog-title"), "judul modal belum ada");
+    assert.ok(modal.includes('aria-modal="true"'), "modal butuh aria-modal");
+    assert.match(modal, /e\.key === "Escape"/, "Escape belum menutup modal");
+  });
+});
+
+describe("Sertifikasi HP — baris langsung membuka detail", () => {
+  test("tidak ada lagi dua langkah foto→detail", () => {
+    assert.ok(!CERT.includes("matchMedia"), "deteksi viewport lama masih ada");
+    assert.ok(!CERT.includes("mobileDetails"), "state detail mobile masih ada");
+    assert.ok(!CERT.includes("swipeOnly"), "carousel sertifikasi masih ada");
+  });
+
+  test("ketukan baris membuka modal yang sama dengan desktop", () => {
+    assert.match(
+      CERT,
+      /onClick=\{\(\) => setSelected\(cert\)\}/,
+      "baris belum membuka modal",
     );
   });
 });
 
-describe("Sertifikasi HP — navigasi geser tanpa tombol panah", () => {
-  test("MobileCarousel punya prop opt-in swipeOnly", () => {
+describe("MobileCarousel — panah bisa dimatikan", () => {
+  test("prop opt-in swipeOnly tetap tersedia", () => {
     assert.match(CAROUSEL, /swipeOnly\?: boolean/, "prop swipeOnly belum ada");
     assert.match(
       CAROUSEL,
       /total > 1 && !swipeOnly && \(/,
-      "tombol panah HP belum tunduk pada swipeOnly",
+      "tombol panah belum tunduk pada swipeOnly",
     );
   });
 
@@ -102,66 +136,22 @@ describe("Sertifikasi HP — navigasi geser tanpa tombol panah", () => {
       CAROUSEL.includes("onTouchEnd") && CAROUSEL.includes("endDrag"),
       "handler swipe hilang",
     );
-    assert.match(
-      CAROUSEL,
-      /onTouchCancel/,
-      "swipe butuh onTouchCancel agar tidak nyangkut",
-    );
-  });
-
-  test("hanya section sertifikasi yang memakai swipeOnly", () => {
-    assert.ok(CERT.includes("swipeOnly"), "sertifikasi belum swipeOnly");
-    for (const other of ["Gallery", "Projects"]) {
-      assert.ok(
-        !src(`src/components/${other}.tsx`).includes("swipeOnly"),
-        `${other} ikut berubah — seharusnya opt-in`,
-      );
-    }
+    assert.match(CAROUSEL, /onTouchCancel/, "swipe butuh onTouchCancel");
   });
 });
 
-describe("Sertifikasi HP — foto lalu detail saat diketuk", () => {
-  test("gambar menjadi tampilan awal dan ketukan menukar ke detail", () => {
-    assert.match(
-      CERT,
-      /window\.matchMedia\("\(max-width: 767px\)"\)\.matches/,
-      "aktivasi kartu belum dibedakan khusus viewport mobile",
-    );
-    assert.match(
-      CERT,
-      /mobileDetails === cert\.id/,
-      "detail mobile belum dikendalikan per sertifikat",
-    );
-    assert.ok(
-      CERT.includes("max-md:opacity-100"),
-      "gambar sertifikat belum menjadi tampilan awal di HP",
-    );
-  });
-
-  test("detail punya tombol terpisah untuk membuka modal gambar", () => {
-    assert.match(
-      CERT,
-      /setSelected\(cert\)[\s\S]{0,300}md:hidden/,
-      "detail HP belum menyediakan tombol modal terpisah",
-    );
-  });
-});
-
-describe("Heading section — varian rata tengah opt-in", () => {
-  test("default tetap rata kiri", () => {
+describe("Heading section — rata kiri", () => {
+  test("default tetap rata kiri dan Certifications tidak lagi memusatkan", () => {
     assert.match(SH, /align = "left"/, "default align bukan left");
-    assert.match(SH, /align === "center" &&/, "cabang center belum ada");
+    assert.ok(!CERT.includes('align="center"'), "Certifications masih rata tengah");
   });
 
-  test("varian center menambah garis kiri yang melebar dari tengah", () => {
+  test("varian center tetap opt-in", () => {
+    assert.match(SH, /align === "center" &&/, "cabang center belum ada");
     assert.ok(
       SH.includes('transformOrigin: "right center"'),
       "garis kiri belum melebar dari arah tengah",
     );
-  });
-
-  test("hanya Certifications memakai align center", () => {
-    assert.match(CERT, /align="center"/, "Certifications belum center");
     for (const other of [
       "CommentsClient",
       "ExperienceTimeline",

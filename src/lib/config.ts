@@ -140,8 +140,8 @@ export const certifications = {
   kicker: { en: "Certifications", id: "Sertifikasi" },
   heading: { en: "Credentials & Courses", id: "Kredensial & Kursus" },
   description: {
-    en: "Internship certificates, professional courses, and technical exams. Click a card to open the scan.",
-    id: "Sertifikat magang, kursus profesional, dan ujian teknis. Klik kartu untuk membuka hasil pindainya.",
+    en: "Internship certificates, professional courses, and technical exams. Hover a row to preview; click it for details.",
+    id: "Sertifikat magang, kursus profesional, dan ujian teknis. Arahkan kursor untuk pratinjau; klik baris untuk detail.",
   },
   categories: {
     internship: { en: "Internship", id: "Magang" },
