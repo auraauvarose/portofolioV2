@@ -344,6 +344,12 @@ export default function TechStack() {
   left: 24px;
   top: clamp(3.5rem, 9vh, 5rem);
 }
+/* Rail dan judul bergerak tiap frame saat scroll: naikkan ke layer kompositor
+   supaya transform tidak memicu paint ulang isi kartu. */
+.ts-rail-wrap,
+.ts-head {
+  will-change: transform, opacity;
+}
 @media (min-width: 768px) {
   .ts-head {
     left: clamp(1.5rem, 6vw, 6rem);

@@ -1,57 +1,111 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CELL, EDGES, STEP, mix, sampleTopography } from "@/lib/topography";
 
-const CELL = 12;
-const STEP = 1.9 / 14;
-const EDGES = [[], [3, 2], [2, 1], [3, 1], [0, 1], [0, 1, 2, 3], [0, 2], [0, 3], [0, 3], [0, 2], [0, 3, 1, 2], [0, 1], [3, 1], [2, 1], [3, 2], []];
-const permutation = (() => {
-  const values = Array.from({ length: 256 }, (_, i) => i);
-  let seed = 1013;
-  for (let i = 255; i > 0; i--) {
-    seed = (seed * 16807) % 2147483647;
-    const j = seed % (i + 1);
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  return [...values, ...values];
-})();
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-function gradient(hash: number, x: number, y: number, z: number) {
-  const h = hash & 15;
-  const u = h < 8 ? x : y;
-  const v = h < 4 ? y : h === 12 || h === 14 ? x : z;
-  return (h & 1 ? -u : u) + (h & 2 ? -v : v);
-}
-function noise(x: number, y: number, z: number): number {
-  const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
-  x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
-  const u = fade(x), v = fade(y), w = fade(z), p = permutation;
-  const a = p[X] + Y, aa = p[a] + Z, ab = p[a + 1] + Z;
-  const b = p[X + 1] + Y, ba = p[b] + Z, bb = p[b + 1] + Z;
-  return mix(
-    mix(mix(gradient(p[aa], x, y, z), gradient(p[ba], x - 1, y, z), u),
-      mix(gradient(p[ab], x, y - 1, z), gradient(p[bb], x - 1, y - 1, z), u), v),
-    mix(mix(gradient(p[aa + 1], x, y, z - 1), gradient(p[ba + 1], x - 1, y, z - 1), u),
-      mix(gradient(p[ab + 1], x, y - 1, z - 1), gradient(p[bb + 1], x - 1, y - 1, z - 1), u), v), w,
-  );
-}
+export { sampleTopography };
 
-export function sampleTopography(
-  x: number, y: number, time: number,
-  hill: { x: number; y: number; lift: number },
-): number {
-  const nx = x / 280, ny = y / 280;
-  return noise(nx, ny, time) * 1.1 + noise(nx * 2.1, ny * 2.1, time * 1.7) * 0.45
-    + hill.lift * 1.275 * Math.exp(-Math.hypot(x - hill.x, y - hill.y) / 90);
+type WorkerMessage =
+  | { type: "init"; canvas: OffscreenCanvas; width: number; height: number; dpr: number; color: string; high: boolean; enabled: boolean; clipTop: number }
+  | { type: "resize"; width: number; height: number; dpr: number }
+  | { type: "enabled"; enabled: boolean }
+  | { type: "pointer"; x?: number; y?: number; lift?: number }
+  | { type: "clip"; top: number }
+  | { type: "color"; color: string };
+
+function startTopographyWorker(canvas: HTMLCanvasElement): () => void {
+  const worker = new Worker(new URL("./topography.worker.ts", import.meta.url), { type: "module" });
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const post = (message: WorkerMessage, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
+  const enabled = () => fine.matches && !reduced.matches && !document.hidden;
+  let width = canvas.clientWidth, height = canvas.clientHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  let clipTop = Math.max(0, Math.round((window.innerHeight || 1) - window.scrollY));
+  let scrollRaf = 0, pointerRaf = 0, pendingX = 0, pendingY = 0;
+
+  canvas.style.clipPath = clipTop > 0 ? `inset(${clipTop}px 0 0 0)` : "none";
+  const offscreen = canvas.transferControlToOffscreen();
+  post({
+    type: "init", canvas: offscreen, width, height, dpr,
+    color: getComputedStyle(canvas).color,
+    high: document.documentElement.getAttribute("data-tier") === "high",
+    enabled: enabled(), clipTop,
+  }, [offscreen]);
+
+  const updateClip = () => {
+    const top = Math.max(0, Math.round((window.innerHeight || 1) - window.scrollY));
+    if (top === clipTop) return;
+    clipTop = top;
+    canvas.style.clipPath = top > 0 ? `inset(${top}px 0 0 0)` : "none";
+    post({ type: "clip", top });
+  };
+  const resize = () => {
+    width = canvas.clientWidth; height = canvas.clientHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    post({ type: "resize", width, height, dpr });
+    updateClip();
+  };
+  const sync = () => post({ type: "enabled", enabled: enabled() });
+  const onScroll = () => {
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; updateClip(); });
+  };
+  const move = (event: PointerEvent) => {
+    if (!enabled() || event.pointerType === "touch") return;
+    pendingX = event.clientX; pendingY = event.clientY;
+    if (!pointerRaf) pointerRaf = requestAnimationFrame(() => {
+      pointerRaf = 0;
+      post({ type: "pointer", x: pendingX, y: pendingY, lift: 1 });
+    });
+  };
+  const leave = () => {
+    if (pointerRaf) { cancelAnimationFrame(pointerRaf); pointerRaf = 0; }
+    post({ type: "pointer", lift: 0 });
+  };
+  const out = (event: PointerEvent) => { if (!event.relatedTarget) leave(); };
+  const recolor = () => post({ type: "color", color: getComputedStyle(canvas).color });
+  const sizeObserver = new ResizeObserver(resize);
+  const themeObserver = new MutationObserver(recolor);
+  sizeObserver.observe(canvas);
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("resize", resize);
+  window.addEventListener("pointermove", move, { passive: true });
+  window.addEventListener("pointerout", out, { passive: true });
+  window.addEventListener("blur", leave);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("visibilitychange", sync);
+  reduced.addEventListener("change", sync);
+  fine.addEventListener("change", sync);
+
+  return () => {
+    worker.terminate();
+    cancelAnimationFrame(scrollRaf);
+    cancelAnimationFrame(pointerRaf);
+    sizeObserver.disconnect(); themeObserver.disconnect();
+    window.removeEventListener("resize", resize);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerout", out);
+    window.removeEventListener("blur", leave);
+    window.removeEventListener("scroll", onScroll);
+    document.removeEventListener("visibilitychange", sync);
+    reduced.removeEventListener("change", sync);
+    fine.removeEventListener("change", sync);
+  };
 }
 
 export default function SiteConstellation() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    if (!canvas) return;
+    const canOffscreen = typeof Worker !== "undefined" && "OffscreenCanvas" in window
+      && typeof canvas.transferControlToOffscreen === "function";
+    if (canOffscreen) {
+      try { return startTopographyWorker(canvas); } catch { /* fall back di bawah */ }
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
     const hill = { x: 0, y: 0, lift: 0 };
