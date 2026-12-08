@@ -34,6 +34,14 @@ photo gallery**. Bilingual **EN / ID** with a language toggle.
     - [Gotchas](#gotchas)
   - [4. Customizing](#4-customizing)
   - [Scripts](#scripts)
+  - [Case study pages](#case-study-pages)
+  - [Contact form](#contact-form)
+  - [Storage cleanup (R2)](#storage-cleanup-r2)
+  - [Content ordering](#content-ordering)
+  - [Editing site content](#editing-site-content)
+  - [Analytics](#analytics)
+  - [Security](#security)
+  - [Testing](#testing)
 
 ---
 
@@ -491,3 +499,5 @@ markup:
 
 CI menjalankan `lint` → `typecheck` → `test` **sebelum** build, sehingga kode
 bermasalah tidak sampai ter-deploy.
+
+test
