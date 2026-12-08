@@ -93,7 +93,7 @@ export default function ContactForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form onSubmit={onSubmit} className="contact-form flex flex-col gap-4">
       <div>
         <h3 className="text-display text-xl uppercase text-white">
           {t(contactForm.heading)}

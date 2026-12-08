@@ -78,11 +78,13 @@ export default function Showcase({
         </Reveal>
 
         <div className="mt-10 md:mt-14">
-          {active === "work" ? (
-            <Projects items={projects} embedded />
-          ) : (
-            <Gallery items={gallery} embedded />
-          )}
+          <div key={active} className={`showcase-panel showcase-panel--${active}`}>
+            {active === "work" ? (
+              <Projects items={projects} embedded />
+            ) : (
+              <Gallery items={gallery} embedded />
+            )}
+          </div>
         </div>
       </div>
     </section>

@@ -60,7 +60,7 @@ export default function Education() {
       <div className="mx-auto max-w-7xl px-6 md:px-10">
         <Reveal
           variant="left"
-          className="mb-6 flex items-center gap-4 text-sm uppercase tracking-widest text-gray-400"
+          className="mb-6 hidden items-center gap-4 text-sm uppercase tracking-widest text-gray-400 md:flex"
         >
           <span>{t(education.kicker)}</span>
           <span className="h-px flex-1 bg-white/10" />
@@ -71,7 +71,7 @@ export default function Education() {
             as="h2"
             text={t({ en: "Formal and self-taught", id: "Formal dan otodidak" })}
             baseOpacity={0.25}
-            className="text-bricolage text-4xl uppercase text-white md:text-6xl"
+            className="text-bricolage text-3xl text-white md:text-6xl md:uppercase"
           />
         </div>
 

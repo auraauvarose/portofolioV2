@@ -220,7 +220,7 @@ export default function Projects({
   const modal = selected && createPortal(
     <div
       ref={modalRef}
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4 md:p-8"
+      className="wk-modal-veil fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4 md:p-8"
       onClick={() => setSelected(null)}
       role="dialog"
       aria-modal="true"
@@ -235,7 +235,7 @@ export default function Projects({
         ✕
       </button>
       <div
-        className="wk-dialog"
+        className="wk-dialog wk-modal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         {selected.image_url ? (

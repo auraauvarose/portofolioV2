@@ -201,6 +201,7 @@ export default function Certifications({ items }: { items: Certification[] }) {
             {preview && (
               <div className="lg:sticky lg:top-28">
                 <ScanPlate
+                  key={preview.id}
                   cert={preview}
                   index={previewIndex + 1}
                   total={filtered.length}
@@ -220,10 +221,10 @@ export default function Certifications({ items }: { items: Certification[] }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cert-dialog-title"
-            className="fixed inset-0 z-[110] overflow-y-auto bg-black/95 px-4 py-8 backdrop-blur-sm md:px-8 md:py-12"
+            className="cert-dialog-veil fixed inset-0 z-[110] overflow-y-auto bg-black/95 px-4 py-8 backdrop-blur-sm md:px-8 md:py-12"
             onClick={() => setSelected(null)}
           >
-            <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center">
+            <div className="cert-dialog-panel mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center">
               <div className="mb-4 flex justify-end">
                 <button
                   type="button"
@@ -323,7 +324,7 @@ function ScanPlate({
   });
 
   return (
-    <figure className="m-0">
+    <figure className="cert-plate-in m-0">
       <div className="cert-plate-head">
         <span>
           {t({ en: "Fig.", id: "Gbr." })} {pad(index)} / {pad(total)}

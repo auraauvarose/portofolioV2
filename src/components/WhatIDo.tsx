@@ -34,7 +34,7 @@ export default function WhatIDo() {
         {whatIDo.items.map((item, i) => (
           <div
             key={`${lang}-${i}`}
-            className={`group relative w-full ${active === i ? "is-active" : ""}`}
+            className={`wid-row group relative w-full ${active === i ? "is-active" : ""}`}
             onClick={
               touch ? () => setActive(active === i ? null : i) : undefined
             }
@@ -47,7 +47,7 @@ export default function WhatIDo() {
                 scrub
                 baseColor={baseColor}
                 fullColor={fullColor}
-                className="text-bevellier relative z-10 text-[clamp(3rem,16vw,4.5rem)] uppercase leading-[0.9] text-[#2F2F2F] transition-colors duration-500 group-hover:text-black sm:text-[11vw] md:text-[9vw] lg:text-[110px] dark:text-white dark:group-hover:text-ink"
+                className="text-bevellier relative z-10 text-[clamp(1.75rem,7.5vw,3rem)] md:text-[9vw] md:uppercase lg:text-[110px] leading-[1.05] text-[#2F2F2F] transition-colors duration-500 group-hover:text-black dark:text-white dark:group-hover:text-ink"
               />
 
               <p

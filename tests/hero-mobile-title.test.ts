@@ -12,9 +12,9 @@ const stage = HERO.match(/<div className="(hero-title-3d__stage[^"]*)"/);
 const depth = HERO.match(/className="(hero-title-3d__depth[^"]*)"/);
 const tilt = HERO.match(/className="(hero-title-3d relative[^"]*)"/);
 const mobileBlock = HERO.match(/<span className="(flex w-full flex-col[^"]*)">([\s\S]*?)<\/span>\s*<div className="hidden grid-cols-2/);
-const desktopBlock = HERO.match(/<div className="(hidden grid-cols-2[^"]*)">([\s\S]*?)<\/div>\s*<\/h1>/);
+const desktopBlock = HERO.match(/<div className="(hidden grid-cols-2[^"]*)">([\s\S]*?)<\/h1>/);
 
-describe("Hero HP — FULLSTACK rata kiri, DEVELOPER rata kanan, desktop utuh", () => {
+describe("Hero HP — judul dipecah per kata, tidak pernah di tengah kata", () => {
   test("markup heading/stage/depth/tilt masih ada", () => {
     assert.ok(heading, "h1.hero-title-3d__heading hilang dari Hero.tsx");
     assert.ok(stage, "div.hero-title-3d__stage hilang");
@@ -33,30 +33,33 @@ describe("Hero HP — FULLSTACK rata kiri, DEVELOPER rata kanan, desktop utuh", 
     assert.ok(!/text-white\//.test(heading![1]), "jangan pakai text-white/ — pakai bracket-form");
   });
 
-  test("HP: judul 4 baris besar — FULLS rata kiri, TACK/DEVEL/LOPER di kolomnya", () => {
+  test("HP: FULL di baris 1, STACK di baris 2, DEVELOPER utuh di baris 3", () => {
     assert.ok(mobileBlock, "blok mobile (span flex w-full flex-col … + div hidden grid-cols-2) tidak ketemu");
     assert.match(mobileBlock![1], /(?:^|\s)md:hidden(?:\s|$)/, "blok mobile harus md:hidden");
     assert.match(mobileBlock![1], /(?:^|\s)text-left(?:\s|$)/, "baris depan harus rata kiri (parent text-center)");
     assert.match(
       mobileBlock![2],
-      /\{title1Lm\}<\/span>\s*<span>\{title1Rm\}<\/span>\s*<span className="self-end text-right">\{title2Lm\}<\/span>\s*<span className="self-end text-right">\{title2Rm\}<\/span>/,
-      "urutan harus FULLS kiri, TACK kiri, DEVEL kanan, LOPER kanan",
+      /<span>\{titleM1\}<\/span>\s*<span>\{titleM2\}<\/span>\s*<span className="self-end text-right text-\[0\.6em\]">\{title2\}<\/span>/,
+      "urutan harus FULL kiri, STACK kiri, DEVELOPER utuh kanan",
     );
+    assert.ok(!/title1Lm|title2Rm|splitDropLast/.test(HERO), "sisa pemecahan tengah kata masih ada");
   });
 
-  test("ukuran judul HP minimal 30vw supaya memenuhi lebar layar", () => {
+  test("ukuran judul HP cukup untuk kata utuh, baris ketiga lebih kecil", () => {
     const vw = Number(heading![1].match(/(?:^|\s)max-md:text-\[(\d+)vw\]/)?.[1]);
-    assert.ok(vw >= 30, `font-size HP harus besar (≥30vw), sekarang ${vw}vw`);
+    assert.ok(vw >= 24, `font-size HP harus besar (≥24vw), sekarang ${vw}vw`);
     assert.match(heading![1], /(?:^|\s)text-\[15vw\](?:\s|$)/, "skala dasar 15vw harus tetap (kontrak mobile-layout)");
-    assert.match(heading![1], /(?:^|\s)md:text-\[13vw\]/, "desktop harus tetap 13vw");
+    assert.match(heading![1], /(?:^|\s)md:text-\[13vw\]/, "desktop tetap desain asli 13vw");
+    assert.match(mobileBlock![2], /text-\[0\.6em\]/, "DEVELOPER (9 huruf) harus lebih kecil dari kata lain");
   });
 
-  test("desktop: dua kolom mengapit siluet, kiri rata kanan & kanan rata kiri", () => {
+  test("desktop: desain asli — dua kolom mengapit siluet, tiap kolom dua baris", () => {
     assert.ok(desktopBlock, "blok desktop (div hidden grid-cols-2 …) tidak ketemu");
     assert.match(desktopBlock![1], /(?:^|\s)md:grid(?:\s|$)/, "blok desktop harus md:grid");
     assert.ok(!/md:hidden/.test(desktopBlock![1]));
     assert.match(desktopBlock![2], /className="text-right"[\s\S]*?\{title1L\}[\s\S]*?\{title2L\}/);
     assert.match(desktopBlock![2], /className="text-left"[\s\S]*?\{title1R\}[\s\S]*?\{title2R\}/);
+    assert.ok(!/col-start-1 row-start-2/.test(desktopBlock![2]), "desktop kembali ke dua kolom, bukan baris grid");
   });
 
   test("gap desktop 24vw (36vw dark) masih dipakai di depth", () => {

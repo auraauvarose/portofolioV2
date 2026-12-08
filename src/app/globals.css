@@ -3265,14 +3265,26 @@ summary {
     transform: scaleX(1);
   }
 }
-@keyframes hp-hero-exit {
+@keyframes hero-scroll-exit {
   from {
     scale: 1;
+    translate: 0 0;
     opacity: 1;
   }
   to {
     scale: 0.94;
-    opacity: 0.3;
+    translate: 0 -7vh;
+    opacity: 0.28;
+  }
+}
+@keyframes hero-char-dolly {
+  from {
+    scale: 1;
+    translate: 0 0;
+  }
+  to {
+    scale: 1.1;
+    translate: 0 4vh;
   }
 }
 @keyframes hp-media-settle {
@@ -3281,6 +3293,27 @@ summary {
   }
   to {
     scale: 1;
+  }
+}
+
+/* KOREKSI: koreografi keluar hero sebelumnya hanya hidup di HP. Di desktop
+   hero hanya meredup, judul membeku di tempat. Sekarang judul turun ke
+   kedalaman (scale + geser + pudar) dan karakter justru maju (dolly),
+   sehingga keluar-masuk hero terasa satu lapisan, bukan slide mati.
+   `scroll(root block)` = progres seluruh halaman; `scale`/`translate`
+   longhand supaya tidak menimpa transform 3D milik judul. */
+@supports ((animation-timeline: scroll()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-title-scroll {
+      animation: hero-scroll-exit linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 70vh;
+    }
+    .hero-char-scroll {
+      animation: hero-char-dolly linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 70vh;
+    }
   }
 }
 
@@ -3302,15 +3335,7 @@ summary {
         animation: hp-read-progress linear both;
         animation-timeline: scroll(root block);
       }
-      /* 2. Judul hero mundur ke kedalaman saat digulir keluar (0 → 70vh).
-            `scale` longhand (bukan `transform`) supaya tidak menimpa
-            transform 3D milik baris judul. */
-      .hero-title-3d__stage {
-        animation: hp-hero-exit linear both;
-        animation-timeline: scroll(root block);
-        animation-range: 0 70vh;
-      }
-      /* 3. Foto ikut "mendarat": saat masuk viewport ia 5,5% lebih besar,
+      /* 2. Foto ikut "mendarat": saat masuk viewport ia 5,5% lebih besar,
             lalu menyusut pas ke bingkainya (view() = timeline elemen itu
             sendiri). Hanya mengecil, jadi tepi gambar tidak pernah bolong;
             `scale` longhand jadi tetap bisa jalan bersama zoom reveal. */
@@ -3319,6 +3344,56 @@ summary {
         animation-timeline: view();
         animation-range: cover 0% cover 85%;
       }
+    }
+  }
+}
+
+/* Judul section masuk dengan sedikit dorongan dari kiri sambil kata-katanya
+   naik. `view()` membuat dorongan itu mengikuti posisi judul sendiri, jadi
+   terasa digerakkan scroll, bukan timer. Desktop saja: di HP judul sudah
+   memakai ukuran besar dan cascade kata yang ramai. */
+@keyframes sh-heading-drift {
+  from {
+    translate: -1.5rem 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    .sh h2 {
+      animation: sh-heading-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+  }
+}
+/* Baris outline di Contact terisi tinta tepat saat blok itu sampai di
+   garis baca. Efeknya seperti huruf yang "dicetak" oleh scroll — masih satu
+   keluarga dengan reveal garis, tapi kali ini tintanya ikut bergerak. */
+@keyframes contact-ink {
+  from {
+    color: transparent;
+  }
+  to {
+    color: var(--color-fg);
+  }
+}
+/* Timeline-nya ditempel di section, bukan di baris huruf: tiap baris punya
+   span overflow-hidden sendiri yang membuat `view()` mengukur kotak baris,
+   bukan viewport. Named timeline membuat seluruh section jadi acuan, lalu
+   range `cover 22%` mulai tepat saat judul Contact menyentuh garis baca. */
+#contact {
+  view-timeline-name: --contact-view;
+  view-timeline-axis: block;
+}
+@supports ((view-timeline-name: --contact-view) and (animation-range: cover 22% cover 40%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    #contact .text-outline {
+      animation: contact-ink linear both;
+      animation-timeline: --contact-view;
+      animation-range: cover 22% cover 40%;
     }
   }
 }
@@ -4156,6 +4231,36 @@ summary {
   background: var(--color-panel);
   border: 1px solid var(--color-a-line);
 }
+/* Tirai rana: gambar tidak sekadar fade. Saat blok masuk, tirai warna
+   kanvas menyusut ke atas dan gambar muncul dari bawah — satu gerakan
+   vertikal yang sama dengan rail pengalaman, jadi bahasa geraknya nyambung.
+   Hanya aktif saat JS hidup (html.js) supaya tanpa JS tidak ada tirai yang
+   tertinggal menutupi gambar. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .wk-shot-frame,
+  html.js .wk-entry-plate {
+    position: relative;
+  }
+  html.js .wk-shot-frame::after,
+  html.js .wk-entry-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: var(--color-ink);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--color-accent) 65%, transparent);
+    transform: scaleY(1);
+    transform-origin: top center;
+    transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  html.js .reveal.is-visible .wk-shot-frame::after,
+  html.js .reveal.is-visible .wk-entry-plate::after {
+    transform: scaleY(0);
+    transition-delay: 0.1s;
+  }
+}
 .wk-shot-img {
   width: 100%;
   height: 100%;
@@ -4352,5 +4457,306 @@ summary {
   }
   .wk-shot-num {
     font-size: 0.62rem;
+  }
+}
+
+/* Bar JS ini dirender juga saat SSR. Sembunyikan lewat CSS pada perangkat
+   sentuh / reduced motion supaya tidak sempat berkedip sebelum efek
+   hidrasi menyetel state. */
+@media (hover: none), (pointer: coarse) {
+  .scroll-progress {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   GERAK LANJUTAN — pass animasi scroll per bagian
+   Semua efek di bawah ini menambah lapisan gerak, bukan mengganti reveal
+   lama. Aturannya: transform/opacity saja (compositor), hormati reduced
+   motion, dan tetap terlihat normal kalau scroll-timeline tidak didukung.
+   ========================================================================== */
+
+/* Tab Showcase: garis bawah tumbuh dari kiri, bukan berkedip. */
+.wk-index-tab::after {
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wk-index-tab:hover::after {
+  transform: scaleX(0.35);
+}
+.wk-index-tab[aria-pressed="true"]::after,
+.wk-index-tab[aria-pressed="true"]:hover::after {
+  transform: scaleX(1);
+}
+
+/* Panel Work/Gallery berganti dengan satu tarikan napas. */
+@keyframes showcase-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.showcase-panel {
+  animation: showcase-panel-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Dialog: tirai memudar, panel naik sedikit. Tanpa JS tambahan; key pada
+   elemen memicu ulang saat gambar sertifikat / proyek berganti. */
+@keyframes wk-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wk-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes wk-image-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.wk-modal-veil,
+.cert-dialog-veil,
+.wk-lightbox {
+  animation: wk-veil-in 0.32s ease-out both;
+}
+.wk-modal-panel,
+.cert-dialog-panel {
+  animation: wk-panel-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wk-lightbox-img {
+  animation: wk-image-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Pratinjau sertifikat berganti: satu plate masuk, bukan potongan mendadak. */
+@keyframes cert-plate-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.cert-plate-in {
+  animation: cert-plate-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Baris yang lahir dari scroll, masing-masing pada waktunya. */
+@keyframes cert-row-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes wid-row-in {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cert-row {
+      animation: cert-row-in linear both;
+      animation-timeline: view();
+      animation-range: entry 8% cover 36%;
+    }
+    .wid-row {
+      animation: wid-row-in linear both;
+      animation-timeline: view();
+      animation-range: entry 2% entry 42%;
+    }
+  }
+}
+
+/* Gambar proyek/gallery bergerak pelan di dalam bingkainya saat halaman
+   menggulir — kedalaman tanpa menggeser tata letak. scale tetap, translate
+   hanya properti compositor. */
+@keyframes media-drift {
+  from {
+    translate: 0 -2%;
+  }
+  to {
+    translate: 0 2%;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    .wk-entry-img,
+    .wk-shot-img {
+      scale: 1.04;
+      animation: media-drift linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+
+/* Nama raksasa di footer ikut tergeser saat masuk — bukan hanya naik. */
+@keyframes footer-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -4% 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    .footer-mark {
+      animation: footer-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 100%;
+    }
+  }
+}
+
+/* Sorotan kata di About: garis warna tumbuh seiring kata masuk. */
+@keyframes highlight-draw {
+  from {
+    background-size: 0% 0.08em;
+  }
+  to {
+    background-size: 100% 0.08em;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .text-highlight {
+      background-image: linear-gradient(currentColor, currentColor);
+      background-repeat: no-repeat;
+      background-position: 0 100%;
+      background-size: 0% 0.08em;
+      animation: highlight-draw linear both;
+      animation-timeline: view();
+      animation-range: cover 24% cover 48%;
+    }
+  }
+}
+
+/* Kartu testimoni: angkat halus + tanda kutip ikut bernapas. */
+.testimonial-card {
+  transition:
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.3s ease,
+    box-shadow 0.45s ease;
+}
+.testimonial-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 50px -28px color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+.testimonial-quote {
+  transition:
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.3s ease;
+}
+.testimonial-card:hover .testimonial-quote {
+  transform: translateY(-3px) rotate(-8deg) scale(1.06);
+  color: var(--color-accent);
+}
+
+/* Form kontak: field masuk berurutan setelah panelnya terlihat. */
+@keyframes contact-field-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.reveal.is-visible .contact-form > * {
+  animation: contact-field-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.reveal.is-visible .contact-form > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.reveal.is-visible .contact-form > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.reveal.is-visible .contact-form > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.reveal.is-visible .contact-form > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.reveal.is-visible .contact-form > :nth-child(6) {
+  animation-delay: 300ms;
+}
+.reveal.is-visible .contact-form > :nth-child(7) {
+  animation-delay: 360ms;
+}
+
+/* Email: garis bawah tumbuh, bukan hanya berubah warna. */
+#contact a[href^="mailto:"] {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1px;
+  transition:
+    background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.25s ease;
+}
+#contact a[href^="mailto:"]:hover {
+  background-size: 100% 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase-panel,
+  .wk-modal-veil,
+  .cert-dialog-veil,
+  .wk-lightbox,
+  .wk-modal-panel,
+  .cert-dialog-panel,
+  .wk-lightbox-img,
+  .cert-plate-in,
+  .testimonial-card,
+  .testimonial-quote,
+  .reveal.is-visible .contact-form > * {
+    animation: none;
+    transition: none;
+  }
+  .testimonial-card:hover,
+  .testimonial-card:hover .testimonial-quote {
+    transform: none;
   }
 }

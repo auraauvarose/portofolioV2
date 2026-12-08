@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   motion,
-  useMotionTemplate,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -66,8 +65,15 @@ function ScrubWord({
   fine,
 }: ScrubWordProps) {
   const opacity = useTransform(progress, range, [baseOpacity, 1]);
-  const blur = useTransform(progress, range, [8, 0]);
-  const filter = useMotionTemplate`blur(${blur}px)`;
+  // Map manual, bukan useTransform(range): saat blur habis kita kembalikan
+  // "none", bukan "blur(0px)". Filter dengan nilai nol tetap memaksa browser
+  // menyimpan layer filter di setiap kata setelah reveal selesai.
+  const filter = useTransform(progress, (value) => {
+    const [from, to] = range;
+    const t = Math.min(1, Math.max(0, (value - from) / (to - from || 1)));
+    const px = 8 * (1 - t);
+    return px < 0.06 ? "none" : `blur(${px.toFixed(2)}px)`;
+  });
   const color = useTransform(progress, range, [baseColor ?? "#000000", fullColor ?? "#000000"]);
 
   return (
@@ -222,7 +228,7 @@ export default function ScrollWordReveal({
                 word={word}
                 trailingSpace={i < words.length - 1}
                 progress={fine ? scrubProgress : scrollYProgress}
-                fine={fine}
+                fine={fine && tier === "high"}
                 range={[i / words.length, Math.min(1, i / words.length + wordSpan)]}
                 baseOpacity={baseOpacity}
                 baseColor={baseColor}

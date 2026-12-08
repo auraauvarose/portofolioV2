@@ -37,10 +37,10 @@ export default function Testimonials({ items }: { items: Testimonial[] }) {
 
             return (
               <Reveal key={item.id} delay={i * 70}>
-                <figure className="liquid-glass flex h-full flex-col justify-between rounded-2xl p-6 transition-[border-color] duration-300 hover:border-accent/40 sm:p-7">
+                <figure className="testimonial-card liquid-glass flex h-full flex-col justify-between rounded-2xl p-6 transition-[border-color] duration-300 hover:border-accent/40 sm:p-7">
                   <span
                     aria-hidden="true"
-                    className="text-display mb-4 block text-4xl leading-none text-accent/40"
+                    className="testimonial-quote text-display mb-4 block text-4xl leading-none text-accent/40"
                   >
                     &ldquo;
                   </span>

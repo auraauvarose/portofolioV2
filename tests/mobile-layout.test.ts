@@ -328,12 +328,16 @@ describe("Mobile — aksen ekspresif", () => {
     );
   });
 
-  test("judul WhatIDo naik skala supaya terbaca sebagai pernyataan", () => {
+  test("judul WhatIDo turun skala supaya terbaca sebagai pernyataan, bukan poster", () => {
     const W = src("src/components/WhatIDo.tsx");
     assert.ok(
-      W.includes("text-[clamp(3rem,16vw,4.5rem)]"),
-      "judul WhatIDo belum naik skala di HP",
+      W.includes("text-[clamp(1.75rem,7.5vw,3rem)]"),
+      "judul WhatIDo belum turun ke skala yang bisa dibaca",
     );
+    const titleClass = W.match(/text-\[clamp\(1\.75rem,7\.5vw,3rem\)\][^"]*/)?.[0] ?? "";
+    assert.ok(titleClass, "kelas judul WhatIDo tidak ketemu");
+    assert.ok(!/(?:^|\s)uppercase/.test(titleClass), "judul WhatIDo HP jangan dipaksa uppercase");
+    assert.match(titleClass, /md:uppercase/, "desktop kembali ke uppercase asli");
   });
 
   test("judul Contact naik skala di HP", () => {

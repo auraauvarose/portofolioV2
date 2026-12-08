@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
 import { useLanguage } from "@/components/providers";
@@ -8,6 +10,17 @@ import type { Experience } from "@/types";
 
 export default function ExperienceTimeline({ items }: { items: Experience[] }) {
   const { t, lang } = useLanguage();
+  const trackRef = useRef<HTMLOListElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: trackRef,
+    offset: ["start 0.82", "end 0.68"],
+  });
+  const trace = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 30,
+    mass: 0.35,
+  });
 
   if (items.length === 0) return null;
 
@@ -23,10 +36,15 @@ export default function ExperienceTimeline({ items }: { items: Experience[] }) {
           {t(experienceSection.description)}
         </Reveal>
 
-        <ol className="relative">
+        <ol ref={trackRef} className="relative">
           <span
             aria-hidden="true"
             className="absolute left-0 top-2 h-[calc(100%-1rem)] w-px bg-white/10"
+          />
+          <motion.span
+            aria-hidden="true"
+            className="absolute left-0 top-2 h-[calc(100%-1rem)] w-px origin-top bg-gradient-to-b from-accent via-accent to-accent/30 shadow-[0_0_12px_rgba(235,89,57,0.45)]"
+            style={{ scaleY: reduceMotion ? 1 : trace }}
           />
 
           {items.map((item, i) => {

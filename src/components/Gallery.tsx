@@ -209,7 +209,7 @@ export default function Gallery({
   const modal = lightbox !== null && filtered[lightbox] && createPortal(
     <div
       ref={lightboxRef}
-      className="fixed inset-0 z-[110] flex flex-col bg-[var(--color-ink)] text-[var(--color-fg)]"
+      className="wk-lightbox fixed inset-0 z-[110] flex flex-col bg-[var(--color-ink)] text-[var(--color-fg)]"
       role="dialog"
       aria-modal="true"
       aria-label={titleOf(filtered[lightbox]) || "Photo"}
@@ -284,13 +284,14 @@ export default function Gallery({
         )}
 
         <img
+          key={`${lightbox}-${filtered[lightbox].image_url}`}
           src={filtered[lightbox].image_url}
           alt={
             filtered[lightbox].alt_text ||
             titleOf(filtered[lightbox]) ||
             "Photo"
           }
-          className="max-h-full max-w-full object-contain"
+          className="wk-lightbox-img max-h-full max-w-full object-contain"
           decoding="async"
           onClick={(e) => e.stopPropagation()}
           onLoad={(e) => {

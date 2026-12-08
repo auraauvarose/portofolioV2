@@ -14,11 +14,15 @@ const splitHalf = (text: string) => {
   const cut = Math.ceil(chars.length / 2);
   return [chars.slice(0, cut).join(""), chars.slice(cut).join("")];
 };
-/* Di HP huruf terakhir separuh kiri (S pada FULLS, L pada DEVEL) turun ke
-   baris bawah supaya kebaca STACK / LOPER — desktop tetap FULLS/TACK. */
-const splitDropLast = (text: string) => {
-  const [left, right] = splitHalf(text);
-  return [left.slice(0, -1), left.slice(-1) + right];
+/* HP saja: judul dipotong di batas kata (FULL / STACK / DEVELOPER) supaya
+   tidak pernah pecah di tengah kata seperti FULLS/TACK. Desktop tetap
+   memakai splitHalf seperti semula. */
+const splitWords = (text: string): [string, string] => {
+  const words = text.trim().split(/\s+/);
+  if (words.length > 1) return [words[0], words.slice(1).join(" ")];
+  const chars = Array.from(words[0] ?? "");
+  const cut = Math.floor(chars.length / 2);
+  return [chars.slice(0, cut).join(""), chars.slice(cut).join("")];
 };
 
 export default function Hero() {
@@ -31,13 +35,10 @@ export default function Hero() {
   const lens2 = t(hero.lensLine2);
   const [title1L, title1R] = splitHalf(title1);
   const [title2L, title2R] = splitHalf(title2);
-  const [title1Lm, title1Rm] = splitDropLast(title1);
-  const [title2Lm, title2Rm] = splitDropLast(title2);
+  const [titleM1, titleM2] = splitWords(title1);
   const [lens1L, lens1R] = splitHalf(lens1);
   const [lens2L, lens2R] = splitHalf(lens2);
   const [active, setActive] = useState(false);
-  const scrollRAF = useRef(0);
-  const lastDim = useRef(0);
   const heroRef = useRef<HTMLElement>(null);
   const lensRef = useRef({ x: 0, y: 0, raf: 0 });
   const tiltRaf = useRef(0);
@@ -119,35 +120,17 @@ export default function Hero() {
   useEffect(() => {
     if (window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
 
-    // Tier perangkat (data-tier pra-paint) hanya menyetel kehalusan peredup:
-    // tier lemah konvergen dalam ~8 frame (jangan bebani perangkat lemah dengan
-    // puluhan frame), tier tinggi tetap paling halus. Nilai akhir snap ke target.
-    const tier = document.documentElement.getAttribute("data-tier");
-    const ease = tier === "high" ? 0.35 : 0.6;
+    // Lenis sudah menghaluskan posisi scroll tiap frame, jadi easing rAF
+    // bertingkat cuma menambah satu loop yang terus hidup setelah scroll
+    // berhenti. Tulis target langsung; overlay-nya sendiri punya transisi
+    // opacity 300ms sebagai peredam.
     const onScroll = () => {
-      if (scrollRAF.current) return;
-      const step = () => {
-        scrollRAF.current = 0;
-        const target = Math.min(1, window.scrollY / window.innerHeight);
-        const current = lastDim.current;
-        const next =
-          Math.abs(target - current) < 0.002
-            ? target
-            : current + (target - current) * ease;
-        if (next !== current) {
-          lastDim.current = next;
-          heroRef.current?.style.setProperty("--hero-dim", String(next));
-        }
-        if (next !== target) scrollRAF.current = requestAnimationFrame(step);
-      };
-      scrollRAF.current = requestAnimationFrame(step);
+      const target = Math.min(1, window.scrollY / window.innerHeight);
+      heroRef.current?.style.setProperty("--hero-dim", String(target));
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(scrollRAF.current);
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
@@ -176,29 +159,34 @@ export default function Hero() {
         }}
       />
 
-      <Tilt3D
-        max={10}
-        scale={1.05}
-        innerClassName="hero-tilt-inner"
-        className="pointer-events-none absolute inset-0 z-[1] animate-hero-float motion-reduce:animate-none md:z-[2]"
-      >
-        <img
-          aria-hidden="true"
-          alt=""
-          src="/photo/character-dark.webp"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 ease-in-out dark:opacity-100"
-        />
-        <img
-          aria-hidden="true"
-          alt=""
-          src="/photo/character-light.webp"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-100 transition-opacity duration-700 ease-in-out dark:opacity-0"
-        />
-      </Tilt3D>
+      {/* Wrapper terpisah: animasi scroll memakai properti `animation`, jadi
+          kalau ditempel di Tilt3D ia akan menimpa `animate-hero-float`.
+          Dua gerakan berbeda butuh dua elemen. */}
+      <div className="hero-char-scroll pointer-events-none absolute inset-0 z-[1] md:z-[2]">
+        <Tilt3D
+          max={10}
+          scale={1.05}
+          innerClassName="hero-tilt-inner"
+          className="pointer-events-none absolute inset-0 animate-hero-float motion-reduce:animate-none"
+        >
+          <img
+            aria-hidden="true"
+            alt=""
+            src="/photo/character-dark.webp"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 ease-in-out dark:opacity-100"
+          />
+          <img
+            aria-hidden="true"
+            alt=""
+            src="/photo/character-light.webp"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-100 transition-opacity duration-700 ease-in-out dark:opacity-0"
+          />
+        </Tilt3D>
+      </div>
 
-      <div className="relative z-[2] flex w-full flex-col items-center justify-center px-4 text-center md:z-[1]">
+      <div className="hero-title-scroll relative z-[2] flex w-full flex-col items-center justify-center px-4 text-center md:z-[1]">
         <div
           className="hero-title-3d relative max-md:w-full max-md:self-stretch"
           onPointerMove={onTitleMove}
@@ -228,12 +216,11 @@ export default function Hero() {
                 </div>
               </div>
             </div>
-            <h1 className="hero-title-3d__heading text-hero text-[15vw] max-md:text-[32vw] uppercase leading-[1] text-[#ffffff]/90 transition-colors duration-300 dark:text-[#ffffff]/90 md:text-[13vw] md:leading-[0.9]">
+            <h1 className="hero-title-3d__heading text-hero text-[15vw] max-md:text-[24vw] uppercase leading-[1] text-[#ffffff]/90 transition-colors duration-300 dark:text-[#ffffff]/90 md:text-[13vw] md:leading-[0.9]">
               <span className="flex w-full flex-col text-left md:hidden">
-                <span>{title1Lm}</span>
-                <span>{title1Rm}</span>
-                <span className="self-end text-right">{title2Lm}</span>
-                <span className="self-end text-right">{title2Rm}</span>
+                <span>{titleM1}</span>
+                <span>{titleM2}</span>
+                <span className="self-end text-right text-[0.6em]">{title2}</span>
               </span>
               <div className="hidden grid-cols-2 gap-0 md:grid md:gap-[24vw] dark:md:gap-[36vw]">
                 <div className="text-right">
