@@ -120,4 +120,23 @@ describe("visitMessage", () => {
     assert.match(msg, /Merek\s+:\sTidak terdeteksi/);
     assert.match(msg, /Lokasi\s+:\s—/);
   });
+
+  test("IPv6 panjang diringkas, IPv4 tetap utuh", () => {
+    const msg = visitMessage({
+      ip: "2404:c0:7420:6cc4:1:0:f986:4bf",
+      path: "/",
+      device: "desktop",
+      browser: "Chrome",
+      phoneBrand: null,
+      country: "ID",
+      city: null,
+      createdAt: "2026-12-11T00:00:00.000Z",
+    });
+    assert.match(msg, /IP\s+:\s2404:c0:7420:…:f986:4bf/);
+    assert.match(visitMessage({
+      ip: "103.75.1.2", path: "/", device: "desktop", browser: "Chrome",
+      phoneBrand: null, country: "ID", city: null,
+      createdAt: "2026-12-11T00:00:00.000Z",
+    }), /IP\s+:\s103\.75\.1\.2/);
+  });
 });

@@ -44,6 +44,14 @@ export function shouldNotify(ip: string, now: number = Date.now()): boolean {
   return true;
 }
 
+/** IPv6 panjang diringkas untuk notifikasi; IPv4 dan IPv6 pendek dibiarkan. */
+export function shortIp(ip: string): string {
+  if (!ip.includes(":") || ip.length <= 24) return ip;
+  const groups = ip.split(":").filter(Boolean);
+  if (groups.length <= 5) return ip;
+  return `${groups.slice(0, 3).join(":")}:…:${groups.slice(-2).join(":")}`;
+}
+
 /** Isi pesan notifikasi. Dipisah dari pengiriman supaya bisa dites. */
 export function visitMessage(v: VisitNotifyInput): string {
   const brand = v.phoneBrand?.trim() || "Tidak terdeteksi";
@@ -53,7 +61,7 @@ export function visitMessage(v: VisitNotifyInput): string {
     "👀 Ada yang membuka website kamu",
     "",
     `Waktu     : ${formatWibTime(v.createdAt)}`,
-    `IP        : ${v.ip}`,
+    `IP        : ${shortIp(v.ip)}`,
     `Merek     : ${brand}`,
     `Perangkat : ${device}`,
     `Lokasi    : ${geo}`,
