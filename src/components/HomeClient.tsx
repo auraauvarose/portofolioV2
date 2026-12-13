@@ -36,7 +36,7 @@ const GREETINGS = ["Hello", "Hola"];
 const GREET_MS = 320;
 const HOLD_MS = 250;
 const INTRO_KEY = "aura:intro-shown";
-type Phase = "enter" | "show" | "exit";
+type Phase = "enter" | "show" | "exit" | "done";
 
 function introAlreadyShown(): boolean {
   try {
@@ -133,8 +133,8 @@ export default function HomeClient({
     const scrollEndDelay = tier === "high" ? 110 : 220;
     const markScrolling = () => {
       if (!isTouchDevice) return;
-      document.documentElement.classList.add("is-scrolling");
       if (scrollEndTimer.current) window.clearTimeout(scrollEndTimer.current);
+      else document.documentElement.classList.add("is-scrolling");
       scrollEndTimer.current = window.setTimeout(() => {
         document.documentElement.classList.remove("is-scrolling");
         scrollEndTimer.current = null;
@@ -171,18 +171,20 @@ export default function HomeClient({
   }, []);
 
   useEffect(() => {
-    if (introAlreadyShown()) {
-      setPhase("exit");
+    if (introAlreadyShown() || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPhase("done");
       return;
     }
-    markIntroShown();
-    const raf = requestAnimationFrame(() => setPhase("show"));
+    const raf = requestAnimationFrame(() => {
+      markIntroShown();
+      setPhase("show");
+    });
     return () => cancelAnimationFrame(raf);
   }, []);
 
   return (
     <SmoothScroll>
-      <main className="relative min-h-screen overflow-x-clip bg-ink">
+      <main className="relative min-h-screen overflow-x-clip bg-ink" data-intro={phase}>
         {phase === "enter" && (
           <div className="fixed inset-0 z-[99999] bg-ink" aria-hidden="true" />
         )}
@@ -250,7 +252,12 @@ export default function HomeClient({
 
       <Nav />
       <SiteConstellation />
-      <div className="sticky top-0 z-0 h-screen max-md:h-[100svh]">
+      <div
+        className="sticky top-0 z-0 h-screen max-md:h-[100svh]"
+        onAnimationEnd={(event) => {
+          if (event.animationName === "hero-float") setPhase("done");
+        }}
+      >
         <Hero />
       </div>
 

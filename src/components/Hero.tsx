@@ -27,7 +27,7 @@ const splitWords = (text: string): [string, string] => {
 
 export default function Hero() {
   const { profile, hero } = useSiteContent();
-  const { theme, t } = useLanguage();
+  const { t } = useLanguage();
   const eyebrow = `${profile.name}`.toUpperCase();
   const title1 = t(hero.titleLine1);
   const title2 = t(hero.titleLine2);
@@ -117,29 +117,13 @@ export default function Hero() {
     }
   };
 
-  useEffect(() => {
-    if (window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
-
-    // Lenis sudah menghaluskan posisi scroll tiap frame, jadi easing rAF
-    // bertingkat cuma menambah satu loop yang terus hidup setelah scroll
-    // berhenti. Tulis target langsung; overlay-nya sendiri punya transisi
-    // opacity 300ms sebagai peredam.
-    const onScroll = () => {
-      const target = Math.min(1, window.scrollY / window.innerHeight);
-      heroRef.current?.style.setProperty("--hero-dim", String(target));
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
     <section
       ref={heroRef}
       id="top"
       onMouseMove={onMove}
       className="relative flex h-screen w-full items-center justify-center overflow-hidden px-4 text-ecru max-md:h-[100svh]"
-      style={{ "--mx": "-200px", "--my": "-200px", "--hero-dim": 0 } as React.CSSProperties}
+      style={{ "--mx": "-200px", "--my": "-200px" } as React.CSSProperties}
     >
       <div
         aria-hidden="true"
@@ -153,10 +137,7 @@ export default function Hero() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-300"
-        style={{
-          opacity: theme === "dark" ? "calc(0.35 + var(--hero-dim, 0) * 0.6)" : 0,
-        }}
+        className="hero-dim pointer-events-none absolute inset-0 bg-black opacity-0 transition-opacity duration-300 dark:opacity-35"
       />
 
       {/* Wrapper terpisah: animasi scroll memakai properti `animation`, jadi

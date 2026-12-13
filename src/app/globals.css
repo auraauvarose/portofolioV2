@@ -60,15 +60,14 @@
   --animate-ping-soft: ping-soft 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
   --animate-preloader-word: preloader-word 0.42s cubic-bezier(0.16, 1, 0.3, 1)
     forwards;
-  --animate-hero-float: hero-float 5s ease-in-out infinite;
+  --animate-hero-float: hero-float 1.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 
   @keyframes hero-float {
-    0%,
-    100% {
-      transform: translateY(0);
+    from {
+      transform: translateY(3%) scale(1.08);
     }
-    50% {
-      transform: translateY(-12px);
+    to {
+      transform: none;
     }
   }
 
@@ -621,12 +620,10 @@ body {
     width: 116%;
     height: 116%;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    opacity: 0.09;
+    opacity: 0.05;
     pointer-events: none;
-    animation: grain 0.5s steps(8) infinite;
-    transform: translateZ(0);
+    animation: grain 0.65s steps(8);
     z-index: 90;
-    mix-blend-mode: overlay;
   }
   @media (prefers-reduced-motion: reduce) {
     .grain::before,
@@ -653,7 +650,7 @@ body {
       transparent 1px,
       transparent 3px
     );
-    animation: scan-jump 0.09s steps(2) infinite;
+    animation: scan-jump 0.13s steps(2) 4;
   }
 
   @keyframes grain {
@@ -902,23 +899,6 @@ html.js .reveal {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-  .reveal.is-visible {
-    animation-name: reveal-in-soft;
-  }
-}
-@keyframes reveal-in-soft {
-  from {
-    opacity: 0;
-    transform: perspective(900px) translate3d(var(--reveal-x), var(--reveal-y), 0) rotateX(var(--reveal-tilt)) scale(var(--reveal-scale));
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
   }
 }
 .reveal-media img {
@@ -3202,16 +3182,26 @@ summary {
   }
 }
 
-/* Blur-to-sharp khas "Tentang Saya" dikembalikan untuk HP, tapi sekali jalan:
-   animasi `filter` hanya hidup 0.72s saat kata mulai muncul, lalu properti
-   kembali ke `none` (tanpa fill forwards) sehingga tidak ada layer blur yang
-   menetap dan tidak ada biaya raster selama jari masih menggeser. */
-@keyframes hp-word-blur {
+@keyframes word-rise {
   from {
-    filter: blur(5px);
+    opacity: var(--sw-base, 0.3);
+    transform: translateY(0.32em) rotate(1.5deg);
   }
   to {
-    filter: blur(0);
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #about p,
+  .wid-row {
+    view-timeline-name: --reading;
+  }
+  .sw-scrub .scroll-word-inner {
+    --offset: calc(var(--sw-step) * var(--sw-i));
+    animation: word-rise cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-timeline: --reading;
+    animation-range: cover calc(14vh + var(--offset)) cover calc(25vh + var(--offset));
   }
 }
 
@@ -3242,8 +3232,7 @@ summary {
     }
     .sw-cascade.is-revealed .scroll-word-inner {
       opacity: 1;
-      translate: 0 0;
-      animation: hp-word-blur 0.72s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      translate: none;
     }
   }
 }
@@ -3264,6 +3253,45 @@ summary {
   to {
     transform: scaleX(1);
   }
+}
+@keyframes hero-type-in {
+  from {
+    opacity: 0;
+    translate: var(--entry-x, -0.38em) 0.22em;
+    rotate: var(--entry-angle, -3deg);
+  }
+  to {
+    opacity: 1;
+    translate: none;
+    rotate: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-intro]:not([data-intro="exit"]) .animate-hero-float,
+  [data-intro]:not([data-intro="exit"]) .tv-static::before,
+  [data-intro]:not([data-intro="exit"]) .tv-static::after {
+    animation: none;
+  }
+  [data-intro="exit"] .hero-title-3d__line,
+  [data-intro="exit"] .hero-title-3d__heading > span > span {
+    animation: hero-type-in 0.84s cubic-bezier(0.16, 1, 0.3, 1) 0.2s backwards;
+  }
+  .hero-title-3d__stage .text-left > .hero-title-3d__line,
+  .hero-title-3d__heading > span > span:last-child {
+    --entry-x: 0.38em;
+    --entry-angle: 3deg;
+  }
+  [data-intro="exit"] .hero-title-3d__line:last-child,
+  [data-intro="exit"] .hero-title-3d__heading > span > span:nth-child(2) {
+    animation-delay: 0.29s;
+  }
+  [data-intro="exit"] .hero-title-3d__heading > span > span:last-child {
+    animation-delay: 0.38s;
+  }
+}
+@keyframes hero-dim {
+  from { opacity: 0.35; }
+  to { opacity: 0.95; }
 }
 @keyframes hero-scroll-exit {
   from {
@@ -3304,6 +3332,13 @@ summary {
    longhand supaya tidak menimpa transform 3D milik judul. */
 @supports ((animation-timeline: scroll()) and (animation-range: entry)) {
   @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) {
+      .dark .hero-dim {
+        animation: hero-dim linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0 100vh;
+      }
+    }
     .hero-title-scroll {
       animation: hero-scroll-exit linear both;
       animation-timeline: scroll(root block);
@@ -4467,9 +4502,17 @@ summary {
   }
 }
 
-/* Bar JS ini dirender juga saat SSR. Sembunyikan lewat CSS pada perangkat
-   sentuh / reduced motion supaya tidak sempat berkedip sebelum efek
-   hidrasi menyetel state. */
+.scroll-progress {
+  transform: scaleX(0);
+}
+@supports (animation-timeline: scroll(root block)) {
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .scroll-progress {
+      animation: hp-read-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
 @media (hover: none), (pointer: coarse) {
   .scroll-progress {
     display: none;
@@ -4658,22 +4701,23 @@ summary {
 
 /* Sorotan kata di About: garis warna tumbuh seiring kata masuk. */
 @keyframes highlight-draw {
-  from {
-    background-size: 0% 0.08em;
-  }
-  to {
-    background-size: 100% 0.08em;
-  }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
-@supports (animation-timeline: view()) {
+@supports ((view-timeline-name: --reading) and (animation-range: cover 24% cover 48%)) {
   @media (prefers-reduced-motion: no-preference) {
-    .text-highlight {
-      background-image: linear-gradient(currentColor, currentColor);
-      background-repeat: no-repeat;
-      background-position: 0 100%;
-      background-size: 0% 0.08em;
+    #about .text-highlight {
+      position: relative;
+    }
+    #about .text-highlight::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 0.08em;
+      background: currentColor;
+      transform-origin: left;
       animation: highlight-draw linear both;
-      animation-timeline: view();
+      animation-timeline: --reading;
       animation-range: cover 24% cover 48%;
     }
   }
