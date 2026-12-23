@@ -3469,59 +3469,77 @@ summary {
 }
 
 
-/* ── Sertifikasi ────────────────────────────────────────────────────────
-   Arsip kredensial, bukan deretan kartu. Baris dipisah garis rambut; satu
-   panel pratinjau di kanan menampilkan scan milik baris yang disorot. Panel
-   itu satu-satunya bagian yang selalu gelap (lightbox), jadi teks di dalam
-   bingkainya memakai warna terang tetap, sementara teks daftar mengikuti
-   tema. */
+/* ── Sertifikasi: ledger pameran ────────────────────────────────────────
+   Daftar kredensial dibaca seperti buku besar: garis rambut, nomor besar,
+   dan rel penggaris di kiri yang terisi oranye mengikuti gulir. Satu pelat
+   pratinjau menempel di kanan dan mengikuti baris aktif (scroll atau hover).
+   Pelat selalu gelap di kedua tema karena ia lightbox; teks daftar memakai
+   token --cert-* yang mengikuti tema. */
 :root {
-  --cert-line: rgba(255, 255, 255, 0.11);
-  --cert-muted: rgba(255, 255, 255, 0.36);
-  --cert-soft: rgba(255, 255, 255, 0.55);
+  --cert-line: rgba(255, 255, 255, 0.12);
+  --cert-line-2: rgba(255, 255, 255, 0.3);
+  --cert-muted: rgba(255, 255, 255, 0.62);
+  --cert-soft: rgba(255, 255, 255, 0.78);
   --cert-strong: #ffffff;
-  --cert-glow: rgba(255, 255, 255, 0.045);
+  --cert-wash: rgba(255, 255, 255, 0.045);
 }
 :root:not(.dark) {
-  --cert-line: rgba(13, 14, 19, 0.13);
-  --cert-muted: rgba(28, 28, 30, 0.46);
-  --cert-soft: rgba(28, 28, 30, 0.6);
+  --cert-line: rgba(13, 14, 19, 0.14);
+  --cert-line-2: rgba(13, 14, 19, 0.32);
+  --cert-muted: rgba(28, 28, 30, 0.68);
+  --cert-soft: rgba(28, 28, 30, 0.82);
   --cert-strong: #1c1c1e;
-  --cert-glow: rgba(13, 14, 19, 0.04);
+  --cert-wash: rgba(13, 14, 19, 0.04);
 }
 
-/* Filter: teks + jumlah, bukan pil bersegmen. */
+/* Kata hantu di belakang heading: lapisan tipografi, digeser scroll. */
+.cert-ghost {
+  position: absolute;
+  left: -4vw;
+  top: 2rem;
+  z-index: 0;
+  font-family: var(--font-hero), var(--font-cabinet), sans-serif;
+  font-size: clamp(6rem, 17vw, 15rem);
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--cert-line-2);
+  opacity: 0.9;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+}
+
+/* Filter: teks + jumlah, garis aktif meluncur lewat layoutId. */
 .cert-filters {
   flex-shrink: 0;
 }
 .cert-filter {
+  position: relative;
   display: inline-flex;
   justify-self: start;
   align-items: baseline;
   gap: 0.45rem;
-  padding: 0.35rem 0;
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
   font-family: var(--font-data);
   font-size: 0.6875rem;
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--cert-muted);
+  cursor: pointer;
   transition: color 0.25s ease;
 }
-.cert-filter:hover {
-  color: var(--cert-strong);
-}
+.cert-filter:hover,
 .cert-filter[aria-pressed="true"] {
   color: var(--cert-strong);
 }
-.cert-filter[aria-pressed="true"] .cert-filter-label {
-  text-decoration: underline;
-  text-decoration-color: var(--color-accent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.35rem;
-}
 .cert-filter:focus-visible {
-  outline: 1px solid var(--color-accent);
+  outline: 1px solid var(--color-a-accent);
   outline-offset: 4px;
 }
 .cert-filter-count {
@@ -3531,25 +3549,67 @@ summary {
   transition: color 0.25s ease;
 }
 .cert-filter[aria-pressed="true"] .cert-filter-count {
-  color: var(--color-accent);
+  color: var(--color-a-accent);
+}
+.cert-filter-ink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--color-a-accent);
 }
 
-/* Daftar arsip. */
+/* Daftar arsip + rel penggaris. */
+.cert-ledger {
+  position: relative;
+  min-width: 0;
+}
+.cert-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  display: none;
+  width: 1px;
+  background: var(--cert-line);
+}
+.cert-rail-fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--color-a-accent);
+  transform-origin: top center;
+  will-change: transform;
+}
 .cert-list {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--cert-line);
 }
+@media (min-width: 1024px) {
+  .cert-rail {
+    display: block;
+  }
+  .cert-list {
+    margin-left: 2.75rem;
+  }
+}
+
 .cert-row {
   position: relative;
   display: grid;
-  grid-template-columns: 1.75rem minmax(0, 1fr);
-  column-gap: 0.85rem;
-  row-gap: 0.55rem;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: 0.9rem;
+  row-gap: 0.5rem;
   width: 100%;
   padding: 1.35rem 0;
+  border: 0;
   border-bottom: 1px solid var(--cert-line);
+  background: none;
+  color: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -3559,16 +3619,16 @@ summary {
   inset: 0 -1rem;
   z-index: 0;
   opacity: 0;
-  background: linear-gradient(90deg, var(--cert-glow), transparent 72%);
+  background: linear-gradient(90deg, var(--cert-wash), transparent 72%);
   transition: opacity 0.3s ease;
   pointer-events: none;
 }
 .cert-row:hover::before,
-.cert-row.is-preview::before {
+.cert-row.is-active::before {
   opacity: 1;
 }
 .cert-row:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-a-accent);
   outline-offset: 4px;
 }
 .cert-row-index,
@@ -3580,43 +3640,70 @@ summary {
 @media (min-width: 768px) {
   .cert-row {
     grid-template-columns: 3.25rem minmax(0, 1fr) 10.5rem;
-    column-gap: 1.75rem;
+    column-gap: 1.5rem;
     padding: 1.65rem 0;
   }
 }
+/* Centang penggaris: menempel di rel kiri, melebar saat baris aktif. */
+.cert-row-tick {
+  position: absolute;
+  left: -2.75rem;
+  top: 50%;
+  display: none;
+  width: 0.5rem;
+  height: 1px;
+  background: var(--cert-line-2);
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+@media (min-width: 1024px) {
+  .cert-row-tick {
+    display: block;
+  }
+}
+.cert-row.is-active .cert-row-tick {
+  width: 1rem;
+  background: var(--color-a-accent);
+}
 
 .cert-row-index {
-  padding-top: 0.45rem;
-  font-family: var(--font-data);
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  letter-spacing: 0.1em;
+  font-family: var(--font-hero), var(--font-cabinet), sans-serif;
+  font-size: 1.35rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
   color: var(--cert-muted);
   transition: color 0.25s ease;
 }
-.cert-row.is-preview .cert-row-index,
+.cert-row.is-active .cert-row-index,
 .cert-row:hover .cert-row-index {
-  color: var(--color-accent);
+  color: var(--color-a-accent);
 }
 .cert-row-body {
   min-width: 0;
 }
+/* Mask untuk judul: teks naik dari balik garis dasar saat baris masuk. */
+.cert-row-title-wrap {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
 .cert-row-title {
   display: block;
-  max-width: 30ch;
+  max-width: 32ch;
   font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
   font-variation-settings: "opsz" 48, "wght" 600;
-  font-size: clamp(1.0625rem, 1.6vw, 1.5rem);
-  line-height: 1.16;
+  font-size: clamp(1.0625rem, 1.5vw, 1.4rem);
+  line-height: 1.18;
   letter-spacing: -0.02em;
   color: var(--cert-strong);
   text-wrap: balance;
   transition: color 0.25s ease;
 }
+.cert-row.is-active .cert-row-title,
 .cert-row:hover .cert-row-title,
 .cert-row:focus-visible .cert-row-title {
-  color: var(--color-accent);
+  color: var(--color-a-accent);
 }
 .cert-row-issuer {
   display: block;
@@ -3647,7 +3734,7 @@ summary {
 .cert-row-date,
 .cert-row-status {
   font-family: var(--font-data);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.3;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3659,57 +3746,61 @@ summary {
   color: var(--cert-muted);
 }
 .cert-row-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
   color: var(--cert-muted);
+  transition: color 0.25s ease;
 }
 .cert-row-status.is-open {
-  color: var(--color-accent);
+  color: var(--color-a-accent);
 }
-.cert-row-arrow {
-  display: inline-block;
-  opacity: 0;
-  transform: translate(-2px, 2px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+.cert-row.is-active .cert-row-status {
+  color: var(--cert-strong);
 }
-.cert-row:hover .cert-row-arrow,
-.cert-row:focus-visible .cert-row-arrow,
-.cert-row.is-preview .cert-row-arrow {
-  opacity: 1;
-  transform: none;
-}
-@media (max-width: 1023px) {
-  .cert-row.is-preview::before {
-    opacity: 0;
-  }
-  .cert-row.is-preview .cert-row-index {
-    color: var(--cert-muted);
-  }
-  .cert-row.is-preview .cert-row-arrow {
-    opacity: 0;
-    transform: translate(-2px, 2px);
-  }
+.cert-row.is-active .cert-row-status.is-open {
+  color: var(--color-a-accent);
 }
 
 .cert-empty {
   padding: 2.5rem 0;
   border-bottom: 1px solid var(--cert-line);
   font-family: var(--font-data);
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--cert-muted);
 }
 
-/* Panel pratinjau. */
-.cert-plate-head {
+/* Pelat pratinjau. */
+.cert-plate {
+  will-change: transform;
+}
+.cert-plate-top {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
   padding-bottom: 0.55rem;
   border-bottom: 1px solid var(--cert-line);
+}
+.cert-plate-fig {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.cert-plate-fig-mask {
+  display: inline-block;
+  overflow: hidden;
+  line-height: 0.8;
+}
+.cert-plate-num {
+  display: inline-block;
+  font-family: var(--font-hero), var(--font-cabinet), sans-serif;
+  font-size: 3rem;
+  line-height: 0.8;
+  letter-spacing: -0.02em;
+  color: var(--cert-strong);
+}
+.cert-plate-total,
+.cert-plate-status {
   font-family: var(--font-data);
   font-size: 0.625rem;
   letter-spacing: 0.14em;
@@ -3717,23 +3808,32 @@ summary {
   color: var(--cert-muted);
 }
 .cert-plate-status.is-open {
-  color: var(--color-accent);
+  color: var(--color-a-accent);
 }
 .cert-plate-frame {
   position: relative;
-  margin-top: 0.75rem;
+  margin-top: 0.85rem;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #0b0c11;
+  border: 1px solid var(--cert-line-2);
+  background: #08090d;
 }
-.cert-plate-frame::after {
-  content: "";
+/* Tanda potong di empat sudut: motif lembar bukti cetak. */
+.cert-plate-marks {
+  --cert-mark: rgba(255, 255, 255, 0.45);
   position: absolute;
   inset: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  z-index: 3;
   pointer-events: none;
-  z-index: 2;
+  background:
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 0 0 / 12px 1px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 0 0 / 1px 12px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 100% 0 / 12px 1px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 100% 0 / 1px 12px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 0 100% / 12px 1px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 0 100% / 1px 12px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 100% 100% / 12px 1px no-repeat,
+    linear-gradient(var(--cert-mark), var(--cert-mark)) 100% 100% / 1px 12px no-repeat;
 }
 .cert-plate-img {
   position: absolute;
@@ -3741,11 +3841,11 @@ summary {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: filter 0.5s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+  transition: filter 0.5s ease;
 }
 .cert-plate-img.is-locked {
-  filter: blur(9px) brightness(0.58);
-  transform: scale(1.02);
+  filter: blur(7px) brightness(0.62);
 }
 .cert-plate-placeholder {
   position: absolute;
@@ -3758,7 +3858,7 @@ summary {
   font-size: 0.625rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.5);
   background: repeating-linear-gradient(
     135deg,
     rgba(255, 255, 255, 0.03) 0 1px,
@@ -3770,7 +3870,7 @@ summary {
 .cert-scan-lock {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3779,7 +3879,7 @@ summary {
   padding: 1.25rem;
   text-align: center;
   color: #f4f4f5;
-  background: linear-gradient(180deg, rgba(8, 9, 13, 0.05), rgba(8, 9, 13, 0.55));
+  background: linear-gradient(180deg, rgba(8, 9, 13, 0.12), rgba(8, 9, 13, 0.66));
 }
 .cert-scan-lock-icon {
   width: 1.35rem;
@@ -3795,20 +3895,20 @@ summary {
 }
 .cert-scan-lock-note {
   font-family: var(--font-data);
-  font-size: 0.5625rem;
+  font-size: 0.625rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(244, 244, 245, 0.55);
+  color: rgba(244, 244, 245, 0.74);
 }
 .cert-scan-lock-link {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   margin-top: 0.6rem;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   font-family: var(--font-data);
-  font-size: 0.5625rem;
+  font-size: 0.625rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #ffffff;
@@ -3857,7 +3957,7 @@ summary {
   font-style: italic;
   font-size: 1.0625rem;
   line-height: 1.25;
-  color: var(--color-accent);
+  color: var(--color-a-accent);
 }
 .cert-plate-desc {
   display: -webkit-box;
@@ -3878,11 +3978,13 @@ summary {
   min-height: 2.75rem;
   padding: 0.55rem 0.9rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
   font-family: var(--font-data);
   font-size: 0.625rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #f4f4f5;
+  cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 .cert-dialog-close:hover {
@@ -3906,14 +4008,14 @@ summary {
   font-size: 0.625rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(244, 244, 245, 0.45);
+  color: rgba(244, 244, 245, 0.55);
 }
 .cert-dialog-meta {
   font-family: var(--font-data);
   font-size: 0.625rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(244, 244, 245, 0.55);
+  color: rgba(244, 244, 245, 0.62);
 }
 .cert-dialog-title {
   margin-top: 0.7rem;
@@ -3938,7 +4040,7 @@ summary {
   margin-top: 1rem;
   font-size: 0.875rem;
   line-height: 1.6;
-  color: rgba(244, 244, 245, 0.62);
+  color: rgba(244, 244, 245, 0.72);
 }
 .cert-dialog-cta {
   display: inline-flex;
@@ -3946,7 +4048,7 @@ summary {
   gap: 0.45rem;
   margin-top: 1.5rem;
   padding-bottom: 0.3rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
   font-family: var(--font-data);
   font-size: 0.625rem;
   letter-spacing: 0.12em;
@@ -3963,15 +4065,15 @@ summary {
   .cert-row::before,
   .cert-row-title,
   .cert-row-index,
-  .cert-row-arrow,
+  .cert-row-tick,
   .cert-plate-img,
   .cert-filter,
   .cert-dialog-close,
   .cert-dialog-cta {
     transition: none;
   }
-  .cert-plate-img.is-locked {
-    transform: none;
+  .cert-ghost {
+    display: none;
   }
 }
 

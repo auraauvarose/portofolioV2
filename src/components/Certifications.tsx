@@ -1,29 +1,72 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+  type Variants,
+} from "motion/react";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
 import { useLanguage } from "@/components/providers";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { certifications } from "@/lib/config";
+import { EASE_EXPO } from "@/lib/motion";
 import type { Certification } from "@/types";
 
 const CATEGORY_ORDER = ["internship", "professional", "technical"];
 
 type Translate = ReturnType<typeof useLanguage>["t"];
 
+const rowVariants: Variants = {
+  hidden: { opacity: 0, y: 22 },
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, ease: EASE_EXPO, delay: (i % 4) * 0.05 },
+  }),
+};
+
+const titleVariants: Variants = {
+  hidden: { y: "112%" },
+  show: { y: "0%", transition: { duration: 0.65, ease: EASE_EXPO } },
+};
+
 export default function Certifications({ items }: { items: Certification[] }) {
   const { t } = useLanguage();
   const [active, setActive] = useState<string>("all");
   const [selected, setSelected] = useState<Certification | null>(null);
-  // Satu pratinjau untuk seluruh daftar. Baris yang disorot (atau difokus
-  // keyboard) menunjuk scan yang tampil di panel kanan; tidak ada tiga gambar
-  // yang saling berebut perhatian.
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  // Baris yang disorot kursor (atau difokus keyboard) menang atas baris aktif
+  // hasil scroll. Begitu kursor keluar daftar, panel kembali mengikuti scroll.
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [scrollActiveId, setScrollActiveId] = useState<string | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const modalRef = useFocusTrap<HTMLDivElement>(selected !== null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const ledgerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const reduceMotion = useReducedMotion();
+
+  const { scrollYProgress: sectionProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const { scrollYProgress: listProgress } = useScroll({
+    target: listRef,
+    offset: ["start 0.72", "end 0.62"],
+  });
+  const railFill = useSpring(listProgress, {
+    stiffness: 120,
+    damping: 30,
+    mass: 0.35,
+  });
+  const ghostX = useTransform(sectionProgress, [0, 1], ["5%", "-9%"]);
 
   // Izin disimpan di cookie perangkat ini. Dicek saat halaman dibuka dan saat
   // tab kembali aktif, jadi begitu admin menekan "Setuju" sertifikat terbuka
@@ -55,8 +98,32 @@ export default function Certifications({ items }: { items: Certification[] }) {
   }, []);
 
   useEffect(() => {
-    setPreviewId(null);
+    setHoverId(null);
+    setScrollActiveId(null);
   }, [active]);
+
+  // Baris yang melintasi pita tengah layar menjadi baris aktif. Ini yang
+  // menggerakkan panel pratinjau saat pengunjung menggulir daftar.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const rows = Array.from(
+      list.querySelectorAll<HTMLElement>("[data-cert-row]"),
+    );
+    if (rows.length === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = (entry.target as HTMLElement).dataset.certRow;
+          if (id) setScrollActiveId(id);
+        }
+      },
+      { rootMargin: "-42% 0px -42% 0px", threshold: 0 },
+    );
+    rows.forEach((row) => io.observe(row));
+    return () => io.disconnect();
+  }, [active, items.length]);
 
   useEffect(() => {
     if (!selected) return;
@@ -73,8 +140,9 @@ export default function Certifications({ items }: { items: Certification[] }) {
 
   const filtered =
     active === "all" ? items : items.filter((c) => c.category === active);
+  const wantedId = hoverId ?? scrollActiveId;
   const preview =
-    filtered.find((c) => c.id === previewId) ?? filtered[0] ?? null;
+    filtered.find((c) => c.id === wantedId) ?? filtered[0] ?? null;
   const previewIndex = preview ? filtered.indexOf(preview) : -1;
 
   const filters = [
@@ -89,8 +157,17 @@ export default function Certifications({ items }: { items: Certification[] }) {
   return (
     <section
       id="certifications"
-      className="relative px-6 py-20 md:px-10 md:py-32"
+      ref={sectionRef}
+      className="cert relative overflow-hidden px-6 py-20 md:px-10 md:py-32"
     >
+      <motion.span
+        aria-hidden="true"
+        className="cert-ghost"
+        style={reduceMotion ? undefined : { x: ghostX }}
+      >
+        {t(certifications.heading)}
+      </motion.span>
+
       <div className="relative mx-auto max-w-7xl">
         <SectionHeading
           kicker={certifications.kicker}
@@ -108,7 +185,7 @@ export default function Certifications({ items }: { items: Certification[] }) {
               en: "Filter by category",
               id: "Saring menurut kategori",
             })}
-            className="cert-filters grid grid-cols-2 gap-x-6 gap-y-1 md:flex md:flex-wrap md:items-baseline md:gap-x-5"
+            className="cert-filters grid grid-cols-2 gap-x-6 gap-y-1 md:flex md:flex-wrap md:items-baseline md:gap-x-6"
           >
             {filters.map((filter) => {
               const on = active === filter.key;
@@ -123,71 +200,107 @@ export default function Certifications({ items }: { items: Certification[] }) {
                 >
                   <span className="cert-filter-label">{filter.label}</span>
                   <span className="cert-filter-count" aria-hidden="true">
-                    {String(filter.count).padStart(2, "0")}
+                    {pad(filter.count)}
                   </span>
+                  {on && (
+                    <motion.span
+                      layoutId="cert-filter-ink"
+                      className="cert-filter-ink"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_23rem]">
-          <div>
+        <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div ref={ledgerRef} className="cert-ledger">
             {filtered.length === 0 ? (
               <p className="cert-empty">
                 {t({
-                  en: "No certifications yet — check back soon.",
-                  id: "Belum ada sertifikasi — nantikan segera.",
+                  en: "No certifications in this category yet. Try another filter.",
+                  id: "Belum ada sertifikasi di kategori ini. Coba saring lain.",
                 })}
               </p>
             ) : (
-              <ul className="cert-list">
-                {filtered.map((cert, i) => {
-                  const isPreview = preview?.id === cert.id;
-                  return (
-                    <li key={cert.id}>
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        onMouseEnter={() => setPreviewId(cert.id)}
-                        onFocus={() => setPreviewId(cert.id)}
-                        onClick={() => setSelected(cert)}
-                        className={`cert-row${isPreview ? " is-preview" : ""}`}
+              <>
+                <span aria-hidden="true" className="cert-rail">
+                  <span className="cert-rail-track" />
+                  <motion.span
+                    className="cert-rail-fill"
+                    style={{ scaleY: reduceMotion ? 1 : railFill }}
+                  />
+                </span>
+
+                <ul
+                  key={active}
+                  ref={listRef}
+                  className="cert-list"
+                  onMouseLeave={() => setHoverId(null)}
+                >
+                  {filtered.map((cert, i) => {
+                    const isActive = preview?.id === cert.id;
+                    return (
+                      <motion.li
+                        key={cert.id}
+                        data-cert-row={cert.id}
+                        custom={i}
+                        variants={rowVariants}
+                        initial="hidden"
+                        whileInView="show"
+                        viewport={{ once: true, amount: 0.25 }}
                       >
-                        <span className="cert-row-index" aria-hidden="true">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onMouseEnter={() => setHoverId(cert.id)}
+                          onFocus={() => setHoverId(cert.id)}
+                          onClick={() => setSelected(cert)}
+                          className={`cert-row${isActive ? " is-active" : ""}`}
+                        >
+                          <span aria-hidden="true" className="cert-row-tick" />
 
-                        <span className="cert-row-body">
-                          <span className="cert-row-title">
-                            {langTitle(cert, t)}
+                          <span className="cert-row-index" aria-hidden="true">
+                            {pad(i + 1)}
                           </span>
-                          {cert.issuer && (
-                            <span className="cert-row-issuer">{cert.issuer}</span>
-                          )}
-                        </span>
 
-                        <span className="cert-row-side">
-                          <span className="cert-row-cat">
-                            {categoryLabel(cert, t)}
+                          <span className="cert-row-body">
+                            <span className="cert-row-title-wrap">
+                              <motion.span
+                                className="cert-row-title"
+                                variants={titleVariants}
+                              >
+                                {langTitle(cert, t)}
+                              </motion.span>
+                            </span>
+                            {cert.issuer && (
+                              <span className="cert-row-issuer">
+                                {cert.issuer}
+                              </span>
+                            )}
                           </span>
-                          {cert.date && (
-                            <span className="cert-row-date">{cert.date}</span>
-                          )}
-                          <span
-                            className={`cert-row-status${unlocked && cert.image_url ? " is-open" : ""}`}
-                          >
-                            {scanStatus(cert, unlocked, t)}
-                            <span className="cert-row-arrow" aria-hidden="true">
-                              ↗
+
+                          <span className="cert-row-side">
+                            <span className="cert-row-cat">
+                              {categoryLabel(cert, t)}
+                            </span>
+                            {cert.date && (
+                              <span className="cert-row-date">{cert.date}</span>
+                            )}
+                            <span
+                              className={`cert-row-status${unlocked && cert.image_url ? " is-open" : ""}`}
+                            >
+                              {scanStatus(cert, unlocked, t)}
                             </span>
                           </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                        </button>
+                      </motion.li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </div>
 
@@ -206,6 +319,8 @@ export default function Certifications({ items }: { items: Certification[] }) {
                   index={previewIndex + 1}
                   total={filtered.length}
                   unlocked={unlocked}
+                  progress={sectionProgress}
+                  reduceMotion={Boolean(reduceMotion)}
                   t={t}
                 />
               </div>
@@ -216,12 +331,15 @@ export default function Certifications({ items }: { items: Certification[] }) {
 
       {selected &&
         createPortal(
-          <div
+          <motion.div
             ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="cert-dialog-title"
             className="cert-dialog-veil fixed inset-0 z-[110] overflow-y-auto bg-black/95 px-4 py-8 backdrop-blur-sm md:px-8 md:py-12"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25, ease: EASE_EXPO }}
             onClick={() => setSelected(null)}
           >
             <div className="cert-dialog-panel mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center">
@@ -275,7 +393,10 @@ export default function Certifications({ items }: { items: Certification[] }) {
                     <p className="cert-dialog-desc">
                       {t({
                         en: selected.description_en ?? "",
-                        id: selected.description_id ?? selected.description_en ?? "",
+                        id:
+                          selected.description_id ??
+                          selected.description_en ??
+                          "",
                       })}
                     </p>
                   )}
@@ -292,7 +413,7 @@ export default function Certifications({ items }: { items: Certification[] }) {
                 </div>
               </div>
             </div>
-          </div>,
+          </motion.div>,
           document.body,
         )}
     </section>
@@ -300,34 +421,57 @@ export default function Certifications({ items }: { items: Certification[] }) {
 }
 
 /**
- * Panel pratinjau scan di kanan daftar. Bukan kartu: bingkai tipis tanpa sudut
- * membulat, label arsip di luar bingkai, dan keterangan di bawahnya. Di balik
- * blur, sertifikat menampilkan nama lengkap — izinnya diminta lewat tautan,
- * bukan tombol mengambang di atas gambar.
+ * Pelat pratinjau di kanan daftar: lembar bukti cetak dengan tanda potong di
+ * empat sudut, nomor gambar besar, dan bingkai yang bergeser pelan mengikuti
+ * scroll. Scan di dalamnya bergerak berlawanan arah supaya terasa seperti
+ * lempeng kaca di atas kertas. Selalu gelap di kedua tema karena ia lightbox.
  */
 function ScanPlate({
   cert,
   index,
   total,
   unlocked,
+  progress,
+  reduceMotion,
   t,
 }: {
   cert: Certification;
   index: number;
   total: number;
   unlocked: boolean;
+  progress: MotionValue<number>;
+  reduceMotion: boolean;
   t: Translate;
 }) {
   const description = t({
     en: cert.description_en ?? "",
     id: cert.description_id ?? cert.description_en ?? "",
   });
+  const frameY = useTransform(progress, [0, 1], [26, -26]);
+  const scanY = useTransform(progress, [0, 1], [-16, 16]);
+  const captionY = useTransform(progress, [0, 1], [12, -12]);
 
   return (
-    <figure className="cert-plate-in m-0">
-      <div className="cert-plate-head">
-        <span>
-          {t({ en: "Fig.", id: "Gbr." })} {pad(index)} / {pad(total)}
+    <motion.figure
+      className="cert-plate m-0"
+      style={reduceMotion ? undefined : { y: frameY }}
+    >
+      <div className="cert-plate-top">
+        <span className="cert-plate-fig">
+          <span className="cert-plate-fig-mask">
+            <motion.span
+              key={cert.id}
+              className="cert-plate-num"
+              initial={{ y: "110%" }}
+              animate={{ y: "0%" }}
+              transition={{ duration: 0.6, ease: EASE_EXPO }}
+            >
+              {pad(index)}
+            </motion.span>
+          </span>
+          <span className="cert-plate-total">
+            / {pad(total)}
+          </span>
         </span>
         <span
           className={`cert-plate-status${unlocked || !cert.image_url ? " is-open" : ""}`}
@@ -338,7 +482,7 @@ function ScanPlate({
 
       <div className="cert-plate-frame">
         {cert.image_url ? (
-          <img
+          <motion.img
             key={cert.id}
             src={cert.image_url}
             alt={cert.alt_text || langTitle(cert, t)}
@@ -346,6 +490,10 @@ function ScanPlate({
             decoding="async"
             draggable={false}
             className={`cert-plate-img${unlocked ? "" : " is-locked"}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, ease: EASE_EXPO }}
+            style={reduceMotion ? undefined : { y: scanY }}
           />
         ) : (
           <div className="cert-plate-placeholder">
@@ -354,10 +502,14 @@ function ScanPlate({
           </div>
         )}
 
+        <span aria-hidden="true" className="cert-plate-marks" />
+
         {cert.image_url && !unlocked && <ScanLock withLink />}
       </div>
 
-      <figcaption>
+      <motion.figcaption
+        style={reduceMotion ? undefined : { y: captionY }}
+      >
         <p className="cert-plate-title">{langTitle(cert, t)}</p>
         <div className="cert-plate-meta">
           <span>{categoryLabel(cert, t)}</span>
@@ -365,8 +517,8 @@ function ScanPlate({
         </div>
         {cert.issuer && <p className="cert-plate-issuer">{cert.issuer}</p>}
         {description && <p className="cert-plate-desc">{description}</p>}
-      </figcaption>
-    </figure>
+      </motion.figcaption>
+    </motion.figure>
   );
 }
 

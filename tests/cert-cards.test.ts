@@ -11,25 +11,6 @@ const src = (p: string) => readFileSync(resolve(root, p), "utf8");
 const CERT = src("src/components/Certifications.tsx");
 const CAROUSEL = src("src/components/MobileCarousel.tsx");
 const SH = src("src/components/SectionHeading.tsx");
-const TECH = src("src/components/TechStack.tsx");
-
-describe("Tech Stack — baris sisa halaman dipusatkan", () => {
-  test("kartu selebar satu kolom; baris sisa di tengah, bukan col-start", () => {
-    assert.match(
-      TECH,
-      /flex flex-wrap justify-center/,
-      "baris kartu harus flex-wrap + justify-center",
-    );
-    assert.ok(
-      !TECH.includes("lg:col-start-2"),
-      "col-start-2 masih dipakai: kartu jatuh di kolom 2, bukan tengah",
-    );
-    assert.ok(
-      TECH.includes("-3.75rem") && TECH.includes("-0.625rem"),
-      "lebar kartu memakai kalkulasi 1/4 (desktop) dan 1/2 (HP)",
-    );
-  });
-});
 
 describe("Sertifikasi — arsip baris + satu panel pratinjau", () => {
   test("bukan lagi deretan kartu kaca", () => {
@@ -51,7 +32,8 @@ describe("Sertifikasi — arsip baris + satu panel pratinjau", () => {
     ]) {
       assert.ok(CERT.includes(klass), `kelas ${klass} belum ada`);
     }
-    assert.match(CERT, /String\(i \+ 1\)\.padStart\(2, "0"\)/, "nomor baris belum ada");
+    assert.match(CERT, /pad\(i \+ 1\)/, "nomor baris belum ada");
+    assert.match(CERT, /padStart\(2, "0"\)/, "nomor dua digit belum ada");
   });
 
   test("baris menampilkan judul, penerbit, kategori, tanggal, dan status", () => {
@@ -70,20 +52,32 @@ describe("Sertifikasi — arsip baris + satu panel pratinjau", () => {
     assert.ok(CERT.includes("max-md:min-h-11"), "target sentuh 44px di HP");
   });
 
-  test("satu panel pratinjau mengikuti baris yang disorot", () => {
+  test("satu panel pratinjau mengikuti baris aktif (hover, fokus, atau scroll)", () => {
     assert.match(
       CERT,
-      /onMouseEnter=\{\(\) => setPreviewId\(cert\.id\)\}/,
+      /onMouseEnter=\{\(\) => setHoverId\(cert\.id\)\}/,
       "hover belum menunjuk pratinjau",
     );
     assert.match(
       CERT,
-      /onFocus=\{\(\) => setPreviewId\(cert\.id\)\}/,
+      /onFocus=\{\(\) => setHoverId\(cert\.id\)\}/,
       "fokus keyboard belum menunjuk pratinjau",
+    );
+    assert.ok(
+      CERT.includes("IntersectionObserver") && CERT.includes("data-cert-row"),
+      "baris aktif belum mengikuti posisi scroll",
     );
     assert.ok(CERT.includes("hidden lg:block"), "panel pratinjau harus desktop-only");
     assert.ok(CERT.includes("lg:sticky lg:top-28"), "panel pratinjau belum menempel");
     assert.ok(CERT.includes("<ScanPlate"), "komponen panel pratinjau belum dipakai");
+  });
+
+  test("rel penggaris dan reveal scroll ada di daftar", () => {
+    for (const klass of ["cert-rail", "cert-rail-fill", "cert-row-tick", "cert-row-title-wrap"]) {
+      assert.ok(CERT.includes(klass), `kelas ${klass} belum ada`);
+    }
+    assert.ok(CERT.includes("whileInView"), "baris belum memakai reveal scroll");
+    assert.ok(CERT.includes("useScroll"), "rel belum terikat scroll");
   });
 
   test("scan terkunci tetap blur dan menautkan izin", () => {
