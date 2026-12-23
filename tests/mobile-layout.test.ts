@@ -256,23 +256,7 @@ describe("Mobile — gutter dan ritme", () => {
 
     const T = src("src/components/TechStack.tsx");
     assert.ok(!T.includes("max-md:px-4"), "gutter TechStack masih 16px");
-    assert.match(T, /className="relative px-6 py-24 max-md:py-16/, "section TechStack butuh gutter 24px");
-    assert.ok(T.includes("-mx-6") && T.includes("px-6 pb-0.5"));
-  });
-
-  test("baris status TechStack tidak terpotong di HP tersempit", () => {
-    // Diukur: pada 320px baris ini butuh 332px di dalam kotak 272px, dan
-    // pemotongnya adalah `overflow-x: clip` milik <main>, jadi teksnya hilang
-    // tanpa bisa digeser. Mengurangi tracking tidak cukup (butuh <=0.055em),
-    // jadi satu-satunya perbaikan jujur adalah membiarkannya membungkus.
-    const T = src("src/components/TechStack.tsx");
-    const row =
-      T.split("\n").find((l) => l.includes("font-data text-xs uppercase tracking-[0.24em]")) ?? "";
-    assert.ok(row.length > 0, "baris status TechStack tidak ditemukan");
-    assert.ok(
-      row.includes("max-md:flex-wrap"),
-      `baris status TechStack meluber dan terpotong di HP tersempit: ${row.trim()}`,
-    );
+    assert.match(T, /className="relative bg-ink px-6 py-24 max-md:py-16/, "section TechStack butuh gutter 24px");
   });
 
   test("timeline pengalaman punya rel di HP, bukan hanya di desktop", () => {

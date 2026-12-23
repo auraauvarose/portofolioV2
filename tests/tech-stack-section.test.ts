@@ -23,7 +23,7 @@ const CODE = stripComments(TECH);
 
 const SC_CODE = stripComments(src("src/components/SiteConstellation.tsx"));
 
-/* Isolasi blok CSS lokal komponen: dari .ts-bg sampai penutup terakhir. */
+/* Isolasi blok CSS lokal komponen. */
 function cssBlock(selector: string): string | null {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(?:^|[}\\n])\\s*${esc}\\s*(?:,[^{]*)?\\{([^}]*)\\}`, "g");
@@ -35,36 +35,20 @@ function cssBlock(selector: string): string | null {
 
 const items = techStack.categories.flatMap((cat) => cat.items);
 
-describe("A. stage scroll-pinned", () => {
-  test("track 520vh desktop, 420vh mobile memberi waktu baca lebih panjang", () => {
+describe("A. stage scroll-pinned, satu lembar = satu kategori", () => {
+  test("track 600vh desktop, 560vh mobile memberi waktu baca per lembar", () => {
     const desktop = Number(CODE.match(/h-\[(\d+)vh\]/)?.[1] ?? 0);
     const mobile = Number(CODE.match(/max-md:h-\[(\d+)vh\]/)?.[1] ?? 0);
-    assert.equal(desktop, 520, "track desktop harus lebih panjang dari 460vh");
-    assert.equal(mobile, 420, "track mobile harus lebih panjang dari 240vh");
+    assert.equal(desktop, 600);
+    assert.equal(mobile, 560);
+    assert.ok((desktop - 100) * 0.52 >= 3 * 75, "3 perpindahan desktop butuh jeda cukup");
+    assert.ok((mobile - 100) * 0.52 >= 3 * 75, "3 perpindahan mobile butuh jeda cukup");
   });
 
-  test("jeda baca kedua halaman seimbang, transisi lebih lambat di kedua ukuran", () => {
-    const range = (name: string) => {
-      const match = CODE.match(new RegExp(`const ${name} = \\[([\\d.]+), ([\\d.]+)\\] as const`));
-      assert.ok(match, `${name} harus literal angka`);
-      return [Number(match[1]), Number(match[2])] as const;
-    };
-    const enter = range("RAIL_IN");
-    const move = range("PAGE_MOVE");
-    const exit = range("RAIL_OUT");
-    const firstHold = move[0] - enter[1];
-    const lastHold = exit[0] - move[1];
-    assert.ok(firstHold >= 0.16, "halaman pertama perlu jeda baca sebelum bergeser");
-    assert.ok(lastHold >= 0.16, "halaman kedua perlu jeda baca sebelum keluar");
-    assert.ok(Math.abs(firstHold - lastHold) < 0.01, "jeda baca harus seimbang");
-    const desktop = Number(CODE.match(/h-\[(\d+)vh\]/)?.[1] ?? 0);
-    const mobile = Number(CODE.match(/max-md:h-\[(\d+)vh\]/)?.[1] ?? 0);
-    assert.ok((desktop - 100) * (move[1] - move[0]) >= 110, "transisi desktop perlu ≥110vh scroll");
-    assert.ok((mobile - 100) * (move[1] - move[0]) >= 85, "transisi mobile perlu ≥85vh scroll");
-    const spring = CODE.match(/stiffness: (\d+),\s*damping: (\d+)/);
-    assert.ok(spring, "SPRING harus literal angka");
-    assert.ok(Number(spring[1]) < 150, `stiffness harus turun dari 150: ${spring[1]}`);
-    assert.ok(Number(spring[2]) > 30, `damping harus naik dari 30: ${spring[2]}`);
+  test("tiap lintasan punya jeda baca (30%) lalu geser", () => {
+    assert.match(CODE, /const hold = unit \* 0\.3/);
+    assert.match(CODE, /const railKeys = useMemo\(/);
+    assert.match(CODE, /const railX = useTransform\(sp, railKeys\.input, railKeys\.output\)/);
   });
 
   test("stage sticky 100svh di dalam track", () => {
@@ -72,7 +56,7 @@ describe("A. stage scroll-pinned", () => {
     assert.ok(stage, "tidak ada stage sticky");
     assert.match(stage, /\btop-0\b/);
     assert.match(stage, /h-\[100svh\]/, "stage harus setinggi viewport dinamis");
-    assert.match(stage, /overflow-hidden/, "isi rail tidak boleh meluber ke section lain");
+    assert.match(stage, /overflow-clip/, "overflow-clip mencegah stage di-scroll native saat fokus");
   });
 
   test("track & section tidak mematikan sticky lewat overflow/transform", () => {
@@ -160,99 +144,68 @@ describe("C. animasi masuk satu huruf digerakkan scroll", () => {
   });
 });
 
-describe("D. rail skill horizontal: 3 halaman grid", () => {
-  test("translateX rail = (jumlah halaman − 1) × lebar stage, bukan shift 5400px", () => {
-    assert.match(
-      CODE,
-      /const railX = useTransform\(\s*sp,\s*\[0, PAGE_MOVE\[0\], PAGE_MOVE\[1\], 1\],\s*\[0, 0, -metrics\.pageW, -metrics\.pageW\]/,
-      "rail bergeser 1× lebar stage (2 halaman)",
-    );
-    assert.match(
-      CODE,
-      /pageW: Math\.round\(stageW\)/,
-      "lebar halaman = lebar stage, bukan scrollWidth rail",
-    );
-    assert.doesNotMatch(CODE, /metrics\.shift|scrollWidth/, "tidak ada lagi geseran 5400px");
-  });
-
-  test("konten dipecah 8 kartu per halaman → 2 halaman", () => {
-    assert.match(CODE, /const PAGE_SIZE = 8/, "8 kartu per halaman (4 × 2)");
-    assert.match(CODE, /for \(let i = 0; i < flatItems\.length; i \+= PAGE_SIZE\)/);
-    assert.match(CODE, /flatItems\.slice\(i, i \+ PAGE_SIZE\)/);
-    assert.match(CODE, /pages\.map\(\(page, pi\)/, "setiap halaman dirender");
-    assert.match(
-      CODE,
-      /className="ts-page flex w-full shrink-0 flex-col justify-center px-5 lg:px-12"/,
-      "halaman adalah slide selebar stage",
-    );
-    assert.match(CODE, /flex flex-wrap justify-center gap-2\.5 lg:gap-5/, "baris sisa dipusatkan");
-    assert.match(
-      CODE,
-      /w-\[calc\(\(100%-0\.625rem\)\/2\)\] lg:w-\[calc\(\(100%-3\.75rem\)\/4\)\]/,
-      "kartu selebar 1/2 (mobile) dan 1/4 kolom (desktop)",
-    );
-    assert.doesNotMatch(CODE, /pi === lastPage && page\.length === 1/, "cabang kartu tunggal mati");
-    for (const banned of [
-      "teknologi",
-      "disiplin",
-      "Gulir untuk menjelajah",
-      "UI.technologies",
-      "UI.disciplines",
-      "lg:col-span-2 lg:col-start-3",
-    ]) {
-      assert.ok(!CODE.includes(banned), `meta bar harus hilang total: ${banned}`);
-    }
-  });
-
-  test("indikator 2 halaman (titik) digerakkan progress", () => {
-    for (const dot of ["dot1Opacity", "dot2Opacity"]) {
-      assert.match(CODE, new RegExp(`const ${dot} = useTransform\\(`), `${dot} hilang`);
-      assert.match(
-        CODE,
-        new RegExp(`style=\\{\\{ opacity: ${dot} \\}\\}`),
-        `${dot} tidak dipakai di titik halaman`,
-      );
-    }
-    assert.doesNotMatch(CODE, /dot3Opacity/, "titik halaman ketiga sudah tidak ada");
-    assert.match(CODE, /<div aria-hidden className="mt-4 flex gap-2">/);
-    assert.match(CODE, /h-1\.5 w-1\.5 rounded-full bg-accent/);
-  });
-
-  test("semua item dari techStack.categories dirender, tidak ada daftar hard-code", () => {
-    assert.match(CODE, /flatMap\(\(cat, ci\)/, "kategori diiterasi dari data");
-    assert.match(CODE, /cat\.items\.map\(\(label, ii\)/, "item diiterasi dari data");
+describe("D. rail lembar dossier", () => {
+  test("satu halaman per kategori, offset nomor global", () => {
+    assert.match(CODE, /const pages = useMemo\(/, "halaman disusun dari data");
+    assert.match(CODE, /return categories\.map\(\(category\) => \{/, "tiap kategori jadi satu lembar");
+    assert.match(CODE, /next \+= category\.items\.length/, "offset = nomor urut global");
+    assert.match(CODE, /pages\.map\(\(page, pi\)/, "setiap lembar dirender");
+    assert.match(CODE, /category\.items\.map\(\(label, i\)/, "item diiterasi dari data");
     assert.match(CODE, /useMemo\(\s*\(\) => techStack\.categories/);
     for (const name of ["React", "TypeScript", "PostgreSQL", "Docker"]) {
       assert.ok(!CODE.includes(`"${name}"`), `nama teknologi tidak boleh hard-code: ${name}`);
     }
   });
 
-  test("kartu besar: ikon + nama + deskripsi tampil tanpa hover", () => {
-    const card = CODE.match(/const CARD =\s*\n?\s*"([^"]*)"/)?.[1] ?? "";
-    assert.match(card, /h-\[clamp\(7rem,16svh,11rem\)\]/, "tinggi kartu mobile");
-    assert.match(card, /lg:h-\[clamp\(13rem,30svh,17rem\)\]/, "tinggi kartu desktop");
-    assert.match(card, /\bw-full\b/, "lebar kartu mengikuti grid");
-    assert.match(card, /shadow-none md:shadow-/, "bayangan berat hanya di desktop");
-    assert.match(CODE, /techIcon\(label,/, "ikon per item");
+  test("lembar kertas ecru, tumpukan layer, tab arsip", () => {
+    assert.match(CODE, /\.ts-sheet\s*\{[\s\S]*?background: #d9d3c6/);
+    assert.match(CODE, /\.ts-layer-a\s*\{/);
+    assert.match(CODE, /\.ts-layer-b\s*\{/);
+    assert.match(CODE, /ts-layer ts-layer-b/);
+    assert.match(CODE, /ts-layer ts-layer-a/);
+    assert.match(CODE, /Array\.from\(\{ length: total \}/, "tab mengikuti jumlah lembar");
+    assert.match(CODE, /data-on=\{ti === index\}/, "tab aktif = lembar aktif");
+    assert.match(CODE, /className="ts-tab"/);
+  });
+
+  test("indikator bawah: titik per lembar + progress", () => {
+    assert.match(CODE, /pages\.map\(\(_, pi\) =>/, "titik mengikuti jumlah lembar");
+    assert.match(CODE, /pi === pageIndex \? 1 : 0\.3/, "hanya satu titik menyala");
+    assert.match(CODE, /style=\{\{ scaleX: sp \}\}/, "garis progress digerakkan scroll");
+    assert.match(CODE, /String\(pageIndex \+ 1\)\.padStart\(2, "0"\)/, "nomor lembar aktif");
+  });
+
+  test("baris dossier: indeks, nama hero, leader, deskripsi serif", () => {
+    const row = cssBlock(".ts-row") ?? "";
+    assert.match(row, /min-height: 44px/, "target sentuh minimal 44px");
+    assert.match(row, /cursor: pointer/);
+    assert.match(CODE, /className="ts-rtop"/);
+    assert.match(CODE, /className="ts-idx"/);
+    assert.match(CODE, /className="ts-nm"/);
+    assert.match(CODE, /className="ts-ldr"/);
+    assert.match(CODE, /className="ts-ds"/);
     assert.match(CODE, /\{label\}/, "nama item dirender");
     assert.match(CODE, /t\(description\)/, "deskripsi dirender langsung, bukan hover-only");
-    assert.match(CODE, /lg:line-clamp-3/, "deskripsi dibatasi 3 baris di desktop");
+    assert.match(
+      CODE,
+      /@media \(max-width: 1023px\) and \(max-height: 740px\)[\s\S]*?\.ts-ds[\s\S]*?-webkit-line-clamp: 1/,
+      "hanya layar pendek yang memotong deskripsi ke 1 baris",
+    );
+    assert.match(CODE, /@media \(min-width: 1024px\)[\s\S]*?\.ts-ds\s*\{\s*display: block;\s*overflow: visible;/, "desktop membatalkan clamp");
+    assert.ok(!CODE.includes("techIcon"), "ikon kartu lama hilang");
+    assert.ok(!CODE.includes("rounded-3xl"), "kartu rounded lama hilang");
   });
 
   test("link eksternal hanya untuk item yang punya entri techLinks", () => {
     assert.match(CODE, /const link = techLinks\[label\]/);
-    const anchor = CODE.match(/<a href=\{link\}[\s\S]{0,120}/)?.[0] ?? "";
+    const anchor = CODE.match(/<a href=\{link\}[\s\S]{0,140}/)?.[0] ?? "";
     assert.match(anchor, /target="_blank"/);
     assert.match(anchor, /rel="noreferrer"/);
-    assert.match(anchor, /className=\{CARD_BODY\}/, "gaya kartu dipakai bersama isi non-link");
-    assert.match(
-      CODE.match(/const CARD_BODY =[\s\S]*?;/)?.[0] ?? "",
-      /max-md:min-h-11/,
-      "tautan kartu tetap 44px di HP",
-    );
+    assert.match(anchor, /className="ts-row max-md:min-h-11"/);
+    assert.match(CODE, /<div className="ts-row max-md:min-h-11 cursor-default">/);
   });
 
-  test("rail bisa difokus: kartu di luar layar digeser ke tengah saat fokus", () => {
+  test("rail bisa difokus: lembar di luar layar digeser ke tengah saat fokus", () => {
     assert.match(CODE, /onFocusCapture=\{onRailFocus\}/);
     assert.match(CODE, /getLenis\(\)/, "pakai Lenis yang sudah ada");
     assert.match(CODE, /scrollTo\(top, \{ immediate: true \}\)/);
@@ -263,15 +216,14 @@ describe("D. rail skill horizontal: 3 halaman grid", () => {
     );
     assert.match(
       CODE,
-      /cardRect\.left >= stageRect\.left && cardRect\.right <= stageRect\.right/,
-      "kartu yang sudah utuh terlihat tidak perlu digeser",
+      /sheetRect\.left >= stageRect\.left && sheetRect\.right <= stageRect\.right/,
+      "lembar yang sudah utuh terlihat tidak perlu digeser",
     );
     assert.match(
       CODE,
       /window\.innerHeight \|\| document\.documentElement\.clientHeight/,
       "rentang pin memakai tinggi viewport, bukan tinggi stage 100svh",
     );
-    assert.doesNotMatch(CODE, /track\.offsetHeight - stage\.offsetHeight/);
   });
 });
 
@@ -315,25 +267,17 @@ describe("E. rewind ke layar judul lalu lepas pin", () => {
       const last = arrays[arrays.length - 1] ?? "";
       return last.split(",").map((v) => v.trim());
     };
-    /* railX/railY memang berakhir di posisi keluar (rail sudah opacity 0);
-       yang wajib sama adalah nilai yang terlihat dan judul yang dipulihkan. */
     for (const name of ["railOpacity", "titleScale", "titleX", "titleY", "titleOpacity"]) {
       const outputs = outputsOf(name);
       assert.ok(outputs.length > 1, `output range ${name} tidak terbaca`);
       assert.equal(
         outputs[0],
         outputs[outputs.length - 1],
-        `${name} berubah nilai antara awal dan akhir track → akan melompat saat unpin`,
+        `${name} berubah nilai antara awal dan akhir track sehingga melompat saat unpin`,
       );
     }
-    const railXOut = outputsOf("railX");
-    assert.equal(
-      railXOut[railXOut.length - 1],
-      "-metrics.pageW",
-      "rail tetap di halaman 2 saat rewind (tidak snap balik)",
-    );
-    const railOpacityOut = outputsOf("railOpacity");
-    assert.equal(railOpacityOut[railOpacityOut.length - 1], "0", "rail tak terlihat saat unpin");
+    assert.match(CODE, /output\.push\(-moves \* metrics\.pageW\)/, "rail berhenti di lembar terakhir");
+    assert.match(CODE, /railOpacity/);
   });
 });
 
@@ -357,14 +301,12 @@ describe("F. fallback reduced-motion & tanpa JS", () => {
     }
   });
 
-  test("fallback statis memuat semua item + deskripsi + link", () => {
-    const staticBlock =
-      CODE.match(/className="ts-static hidden[\s\S]*?\n        <\/div>\n      <\/div>\n    <\/section>/)?.[0] ?? "";
+  test("fallback statis memuat semua lembar + deskripsi + link", () => {
+    const start = CODE.indexOf('className="ts-static hidden');
+    const staticBlock = start >= 0 ? CODE.slice(start) : "";
     assert.ok(staticBlock, "blok .ts-static tidak ditemukan");
-    assert.match(staticBlock, /categories\.map\(/, "semua kategori dirender");
-    assert.match(staticBlock, /cat\.items\.map\(/, "semua item dirender");
-    assert.match(staticBlock, /t\(description\)/);
-    assert.match(staticBlock, /href=\{link\}/);
+    assert.match(staticBlock, /pages\.map\(/, "semua kategori dirender");
+    assert.match(staticBlock, /<Sheet/, "lembar memakai komponen Sheet");
     assert.match(staticBlock, /<h2/, "judul tetap heading asli saat tanpa JS");
   });
 });
@@ -392,17 +334,9 @@ describe("G. data tetap dari sumber yang sama", () => {
   });
 });
 
-describe("H. kontrak lama yang masih berlaku", () => {
+describe("H. kontrak yang masih berlaku", () => {
   test("section memakai gutter & padding yang sama", () => {
-    assert.match(CODE, /className="relative px-6 py-24 max-md:py-16/);
-    assert.ok(TECH.includes("-mx-6") && TECH.includes("px-6 pb-0.5"));
-  });
-
-  test("baris status membungkus di HP tersempit", () => {
-    const row =
-      TECH.split("\n").find((l) => l.includes("font-data text-xs uppercase tracking-[0.24em]")) ?? "";
-    assert.ok(row.length > 0, "baris status tidak ditemukan");
-    assert.ok(row.includes("max-md:flex-wrap"), `baris status meluber: ${row.trim()}`);
+    assert.match(CODE, /className="relative bg-ink px-6 py-24 max-md:py-16/);
   });
 
   test("latar .ts-bg tetap kontur tanpa gambar", () => {
@@ -419,7 +353,6 @@ describe("H. kontrak lama yang masih berlaku", () => {
       "TechStackMobile",
       "TechStackMindMap",
       "requestAnimationFrame",
-      "border-radius: 2px",
     ]) {
       assert.ok(!TECH.includes(banned), `markup terlarang muncul lagi: ${banned}`);
     }
@@ -474,7 +407,7 @@ describe("I. a11y rail & dekorasi", () => {
     assert.match(
       CODE,
       /aria-hidden=\{railActive \|\| undefined\}/,
-      "judul disembunyikan saat rail aktif agar tidak dobel dengan kartu",
+      "judul disembunyikan saat rail aktif agar tidak dobel dengan lembar",
     );
   });
 
@@ -494,15 +427,19 @@ describe("I. a11y rail & dekorasi", () => {
       CODE,
       /<div aria-hidden className="ts-bg pointer-events-none absolute inset-0"/,
     );
+    assert.match(CODE, /aria-hidden\s+className="ts-grain pointer-events-none/, "grain dekoratif");
+    assert.match(CODE, /\n          aria-hidden\n          className="absolute top-10/, "tab arsip dekoratif");
     const section = CODE.match(/<section className="[^"]*"/)?.[0] ?? "";
     assert.doesNotMatch(section, /aria-hidden/, "section asli tidak boleh aria-hidden");
   });
 
-  test("pseudo kartu tetap melengkung mengikuti radius", () => {
-    const before = cssBlock(".ts-card::before");
-    assert.ok(before, "pseudo .ts-card::before tidak ditemukan");
-    assert.match(before, /border-radius:\s*inherit/);
-    assert.doesNotMatch(CODE, /\.ts-card::after/, "cincin accent hanya satu pseudo");
+  test("baris dossier punya hover/fokus accent, tanpa kartu rounded", () => {
+    const hover = CODE.slice(CODE.indexOf("@media (hover: hover)"));
+    assert.match(hover, /\.ts-row:hover,\s*\.ts-row:focus-visible\s*\{\s*background: #eb5939/);
+    assert.match(CODE, /\.ts-row:focus-visible\s*\{[\s\S]*?outline: 2px solid #0d0e13/);
+    assert.match(CODE, /\.ts-row:active\s*\{\s*background: #eb5939/);
+    assert.ok(!CODE.includes("rounded-3xl"), "kartu rounded lama hilang");
+    assert.ok(!CODE.includes(".ts-card::before"), "pseudo kartu lama hilang");
   });
 
   test("latar tidak memakai warna accent dan konstelasi netral", () => {
